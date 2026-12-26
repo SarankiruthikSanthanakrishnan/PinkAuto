@@ -80,6 +80,7 @@ export function PassengerDashboard() {
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
+  const [serviceZones, setServiceZones] = useState([]);
 
   // General PinkPath platform review state
   const [platformRating, setPlatformRating] = useState(5);
@@ -110,6 +111,12 @@ export function PassengerDashboard() {
       .catch(() => {});
   }, []);
 
+  const fetchZones = useCallback(() => {
+    apiRequest('/zones/active')
+      .then((res) => setServiceZones(res.zones || []))
+      .catch(() => {});
+  }, []);
+
   const fetchOnlineDrivers = useCallback(() => {
     const qs = new URLSearchParams();
     if (Number.isFinite(Number(pickupLat)) && Number.isFinite(Number(pickupLng))) {
@@ -125,10 +132,15 @@ export function PassengerDashboard() {
     const timer = setTimeout(() => {
       fetchRides();
       fetchPricing();
+      fetchZones();
       fetchOnlineDrivers();
     }, 0);
     return () => clearTimeout(timer);
-  }, [fetchRides, fetchPricing, fetchOnlineDrivers]);
+  }, [fetchRides, fetchPricing, fetchZones, fetchOnlineDrivers]);
+
+  useRealtimeEvent('zones:updated', () => {
+    fetchZones();
+  });
 
   useRealtimeEvent(['ride:updated', 'face:updated'], () => {
     fetchRides({ silent: true });
@@ -243,8 +255,44 @@ export function PassengerDashboard() {
     }
   };
 
+  const findZoneForPoint = (latVal, lngVal) => {
+    if (!serviceZones.length) return { allowed: true, zone: null };
+    const lat = parseDecimal(latVal, NaN);
+    const lng = parseDecimal(lngVal, NaN);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { allowed: false, zone: null };
+    let matched = null;
+    for (const z of serviceZones) {
+      const dist = estimateDistanceKm(lat, lng, z.centerLat, z.centerLng);
+      if (dist <= Number(z.radiusKm)) {
+        matched = z;
+        break;
+      }
+    }
+    return { allowed: Boolean(matched), zone: matched };
+  };
+
+  const pickupZoneCheck = findZoneForPoint(pickupLat, pickupLng);
+  const dropoffZoneCheck = findZoneForPoint(dropoffLat, dropoffLng);
+  const activeZoneNames = serviceZones.map((z) => z.name).join(', ');
+  const isRouteInZone =
+    serviceZones.length === 0 || (pickupZoneCheck.allowed && dropoffZoneCheck.allowed);
+
   const handleBookRide = async (e) => {
     e.preventDefault();
+    if (serviceZones.length > 0 && !pickupZoneCheck.allowed) {
+      toast.error(
+        `Pickup location is outside PinkPath service zones. Choose a spot inside: ${activeZoneNames}.`,
+        { duration: 5000 }
+      );
+      return;
+    }
+    if (serviceZones.length > 0 && !dropoffZoneCheck.allowed) {
+      toast.error(
+        `Dropoff location is outside PinkPath service zones. Choose a spot inside: ${activeZoneNames}.`,
+        { duration: 5000 }
+      );
+      return;
+    }
     setBooking(true);
     try {
       const data = await apiRequest('/rides', {
@@ -678,6 +726,26 @@ export function PassengerDashboard() {
                 </div>
               </div>
 
+              {/* Service Zone Status Indicator */}
+              {serviceZones.length > 0 && (
+                <div
+                  className={cn(
+                    'flex items-center justify-between gap-2 rounded-sm border px-3 py-1.5 text-[11px] font-medium',
+                    isRouteInZone
+                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
+                      : 'border-red-200 bg-red-50/80 text-red-700'
+                  )}
+                >
+                  <span>
+                    {isRouteInZone
+                      ? `Within service zone: ${pickupZoneCheck.zone?.name || activeZoneNames}`
+                      : !pickupZoneCheck.allowed
+                      ? 'Pickup is outside active service zones'
+                      : 'Dropoff is outside active service zones'}
+                  </span>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={booking || !isFaceVerified}
@@ -715,6 +783,7 @@ export function PassengerDashboard() {
             pickup={{ address: pickupAddress, lat: pickupLat, lng: pickupLng }}
             dropoff={{ address: dropoffAddress, lat: dropoffLat, lng: dropoffLng }}
             drivers={onlineDrivers}
+            zones={serviceZones}
             driverOrigin={(() => {
               // Only show Driver -> Pickup route ONCE a driver is actually assigned to the ride.
               if (activeRide?.driverId && ['accepted', 'arrived'].includes(activeRide.status)) {

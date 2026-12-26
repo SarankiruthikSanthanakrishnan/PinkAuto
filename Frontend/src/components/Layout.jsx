@@ -7,6 +7,7 @@ import {
   FileCheck2,
   LayoutDashboard,
   LogOut,
+  Map as MapIcon,
   MapPin,
   Menu,
   MessageSquareHeart,
@@ -102,6 +103,7 @@ export function Layout({ children }) {
     ? [
         { to: '/admin?tab=overview', match: 'overview', label: 'Overview', icon: LayoutDashboard },
         { to: '/admin?tab=fare-offers', match: 'fare-offers', label: 'Fare & Offers', icon: Tag },
+        { to: '/admin?tab=zones', match: 'zones', label: 'Service Zones', icon: MapIcon },
         {
           to: '/admin?tab=sos',
           match: 'sos',
@@ -385,7 +387,7 @@ export function Layout({ children }) {
         </div>
 
         {/* Nav Items */}
-        <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-2 py-3">
+        <nav className="flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto px-2 py-3 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {sidebarItems.map((item) => {
             const Icon = item.icon;
             const active = isItemActive(item);
@@ -393,7 +395,7 @@ export function Layout({ children }) {
               <Link
                 key={item.to}
                 to={item.to}
-                title={item.label}
+                title={isExpanded || mobileOpen ? undefined : item.label}
                 onClick={() => setMobileOpen(false)}
                 className={cn(
                   'group relative flex h-9 items-center gap-3 rounded-sm px-2.5 text-[13px] font-medium transition-colors duration-150',

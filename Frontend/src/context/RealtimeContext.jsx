@@ -21,6 +21,7 @@ const EVENT_NAMES = [
   'settlement:updated',
   'invoice:generated',
   'feedback:updated',
+  'zones:updated',
   'user:updated',
 ];
 

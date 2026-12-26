@@ -8,6 +8,7 @@ import { fareSettings, festivalOffers } from './pricing.model.js';
 import { driverSettlements } from './settlement.model.js';
 import { rideInvoices } from './invoice.model.js';
 import { reviews, contactMessages } from './feedback.model.js';
+import { serviceZones } from './zone.model.js';
 
 export const usersRelations = relations(users, ({ one, many }) => ({
   passengerProfile: one(passengers, {
@@ -200,4 +201,5 @@ export {
   rideInvoices,
   reviews,
   contactMessages,
+  serviceZones,
 };

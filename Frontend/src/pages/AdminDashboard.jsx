@@ -21,6 +21,7 @@ import { PinkInput } from '../components/PinkInput.jsx';
 import { PinkDatePicker } from '../components/PinkDatePicker.jsx';
 import { AdminSettlementsPanel } from '../components/AdminSettlementsPanel.jsx';
 import { AdminFeedbackPanel } from '../components/AdminFeedbackPanel.jsx';
+import { AdminZonesPanel } from '../components/AdminZonesPanel.jsx';
 import {
   parseDecimal,
   parseOptionalDecimal,
@@ -51,6 +52,7 @@ function createInitialOfferForm() {
 const VALID_TABS = new Set([
   'overview',
   'fare-offers',
+  'zones',
   'sos',
   'face',
   'drivers',
@@ -1674,6 +1676,9 @@ export function AdminDashboard() {
 
       {/* Settlements Tab */}
       {!loading && activeTab === 'settlements' && <AdminSettlementsPanel />}
+
+      {/* Service Zones Tab */}
+      {!loading && activeTab === 'zones' && <AdminZonesPanel />}
 
       {/* Reviews & Contact Messages Tab */}
       {!loading && activeTab === 'feedback' && <AdminFeedbackPanel />}

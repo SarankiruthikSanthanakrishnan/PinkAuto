@@ -26,6 +26,7 @@ import {
 } from '../helper/pricing.js';
 import { emitRealtimeEvent } from '../helper/realtime.js';
 import { generateOrSyncRideInvoice } from '../helper/invoice.js';
+import { validateBookingWithinZones } from '../helper/zones.js';
 
 const OTP_VISIBLE_STATUSES = new Set(['requested', 'accepted', 'arrived']);
 
@@ -60,6 +61,24 @@ export const bookRide = asyncHandler(async (req, res) => {
     notes,
     scheduledAt,
   } = req.body;
+
+  const zoneCheck = await validateBookingWithinZones(
+    pickupLat,
+    pickupLng,
+    dropoffLat,
+    dropoffLng
+  );
+  if (!zoneCheck.allowed) {
+    throw new AppError(zoneCheck.message, 403, 'OUTSIDE_SERVICE_ZONE', {
+      reasonField: zoneCheck.reasonField,
+      activeZones: zoneCheck.activeZones.map((z) => ({
+        id: z.id,
+        name: z.name,
+        city: z.city,
+        radiusKm: z.radiusKm,
+      })),
+    });
+  }
 
   const distanceKm = calculateDistanceKm(pickupLat, pickupLng, dropoffLat, dropoffLng);
   const fareConfig = await getActiveFareConfig();

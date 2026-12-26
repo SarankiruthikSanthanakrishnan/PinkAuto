@@ -108,6 +108,7 @@ export function RideMap({
   driverOrigin = null,
   showDriverToPickupFirst = false,
   recordedPath = [],
+  zones = [],
   interactive = false,
   onSelectPickup,
   onSelectDropoff,
@@ -125,6 +126,7 @@ export function RideMap({
   const polylineRef = useRef(null);
   const driverLegLineRef = useRef(null);
   const recordedLineRef = useRef(null);
+  const zoneCirclesRef = useRef([]);
   const pinModeRef = useRef('pickup');
   const callbacksRef = useRef({ onSelectPickup, onSelectDropoff, onRouteInfo });
 
@@ -584,6 +586,49 @@ export function RideMap({
       });
     }
   }, [status, recordedPath]);
+
+  // Draw PinkPath service zone geofence circles
+  useEffect(() => {
+    const { maps } = libsRef.current;
+    const map = mapRef.current;
+    if (status !== 'ready' || !map || !maps) return undefined;
+
+    for (const circle of zoneCirclesRef.current) {
+      circle.setMap(null);
+    }
+    zoneCirclesRef.current = [];
+
+    const validZones = (Array.isArray(zones) ? zones : []).filter(
+      (z) =>
+        parseCoord(z?.centerLat) !== null &&
+        parseCoord(z?.centerLng) !== null &&
+        Number(z?.radiusKm) > 0
+    );
+
+    const createdCircles = validZones.map((z) => {
+      const isActive = z.isActive !== false;
+      return new maps.Circle({
+        map,
+        center: { lat: Number(z.centerLat), lng: Number(z.centerLng) },
+        radius: Number(z.radiusKm) * 1000,
+        strokeColor: isActive ? '#e11d48' : '#94a3b8',
+        strokeOpacity: isActive ? 0.55 : 0.45,
+        strokeWeight: isActive ? 2 : 1,
+        fillColor: isActive ? '#ffb7c5' : '#cbd5e1',
+        fillOpacity: isActive ? 0.14 : 0.1,
+        clickable: false,
+      });
+    });
+
+    zoneCirclesRef.current = createdCircles;
+
+    return () => {
+      for (const circle of createdCircles) {
+        circle.setMap(null);
+      }
+      zoneCirclesRef.current = [];
+    };
+  }, [status, zones]);
 
   return (
     <div className="overflow-hidden rounded-sm border border-slate-200 bg-white">
