@@ -1,0 +1,406 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import {
+  Car,
+  ClipboardList,
+  FileCheck2,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Pin,
+  PinOff,
+  ScanFace,
+  ShieldAlert,
+  ShieldPlus,
+  Tag,
+  UserRound,
+  Users,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useRealtime, useRealtimeEvent } from '../context/RealtimeContext.jsx';
+import { apiRequest } from '../lib/api.js';
+import { cn, getRoleHomePath } from '../lib/utils.js';
+import { StatusBadge } from './StatusBadge.jsx';
+import { SosButton } from './SosButton.jsx';
+
+export function Layout({ children }) {
+  const { user, profile, logout } = useAuth();
+  const { connected } = useRealtime();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [activeSosCount, setActiveSosCount] = useState(0);
+
+  const isExpanded = pinned || hovered;
+  const searchParams = new URLSearchParams(location.search);
+  const activeTab = searchParams.get('tab') || '';
+
+  // Keep live SOS badge count updated in admin sidebar
+  useEffect(() => {
+    if (user?.userType !== 'admin') return undefined;
+    let active = true;
+    apiRequest('/admin/dashboard')
+      .then((res) => {
+        if (active) setActiveSosCount(Number(res.stats?.activeSosAlerts || 0));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.userType]);
+
+  useRealtimeEvent(['sos:created', 'sos:updated'], (event) => {
+    if (user?.userType === 'admin') {
+      if (event?.type === 'sos:created') {
+        const alertId = event?.payload?.alertId;
+        toast.error(
+          alertId
+            ? `New Emergency SOS Alert #${alertId} received!`
+            : 'New Emergency SOS Alert received!',
+          { id: alertId ? `sos-created-${alertId}` : undefined, duration: 6000 }
+        );
+      }
+      apiRequest('/admin/dashboard')
+        .then((res) => setActiveSosCount(Number(res.stats?.activeSosAlerts || 0)))
+        .catch(() => {});
+      return;
+    }
+
+    if (event?.type === 'sos:updated' && user) {
+      const alertId = event?.payload?.alertId;
+      const status = event?.payload?.status;
+      if (status === 'acknowledged') {
+        toast.success(`Safety Team acknowledged your SOS Alert #${alertId}.`, {
+          id: `sos-${alertId}-acknowledged`,
+        });
+      } else if (status === 'resolved') {
+        toast.success(`Your SOS Alert #${alertId} has been resolved.`, {
+          id: `sos-${alertId}-resolved`,
+        });
+      }
+    }
+  });
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  // Build role-based sidebar menu items
+  const sidebarItems = !user
+    ? []
+    : user.userType === 'admin'
+    ? [
+        { to: '/admin?tab=overview', match: 'overview', label: 'Overview', icon: LayoutDashboard },
+        { to: '/admin?tab=fare-offers', match: 'fare-offers', label: 'Fare & Offers', icon: Tag },
+        {
+          to: '/admin?tab=sos',
+          match: 'sos',
+          label: 'SOS Alerts',
+          icon: ShieldAlert,
+          badge: activeSosCount > 0 ? activeSosCount : null,
+          badgeTone: 'danger',
+        },
+        { to: '/admin?tab=face', match: 'face', label: 'Face Auth', icon: ScanFace },
+        { to: '/admin?tab=drivers', match: 'drivers', label: 'Drivers & RC', icon: Car },
+        { to: '/admin?tab=users', match: 'users', label: 'Users', icon: Users },
+        { to: '/admin?tab=rides', match: 'rides', label: 'Rides', icon: ClipboardList },
+        { to: '/admin?tab=logs', match: 'logs', label: 'Audit Logs', icon: FileCheck2 },
+        ...(profile?.isSuperAdmin
+          ? [{ to: '/admin?tab=create-admin', match: 'create-admin', label: 'Add Admin', icon: ShieldPlus }]
+          : []),
+      ]
+    : user.userType === 'driver'
+    ? [
+        { to: '/driver?tab=available', match: 'available', label: 'Available Rides', icon: Car },
+        { to: '/driver?tab=my-rides', match: 'my-rides', label: 'My Rides', icon: ClipboardList },
+        { to: '/driver?tab=vehicles', match: 'vehicles', label: 'Vehicles & RC', icon: FileCheck2 },
+        { to: '/driver?tab=profile', match: 'profile', label: 'License Profile', icon: UserRound },
+        ...(user.faceVerificationStatus !== 'verified'
+          ? [{ to: '/verify-face', match: '/verify-face', label: 'Face Auth', icon: ScanFace }]
+          : []),
+      ]
+    : [
+        { to: '/passenger', match: '/passenger', label: 'Book & Rides', icon: Car },
+        ...(user.faceVerificationStatus !== 'verified'
+          ? [{ to: '/verify-face', match: '/verify-face', label: 'Face Auth', icon: ScanFace }]
+          : []),
+      ];
+
+  const isItemActive = (item) => {
+    if (item.match.startsWith('/')) {
+      return location.pathname === item.match;
+    }
+    if (user?.userType === 'admin' && location.pathname === '/admin') {
+      return (activeTab || 'overview') === item.match;
+    }
+    if (user?.userType === 'driver' && location.pathname === '/driver') {
+      return (activeTab || 'available') === item.match;
+    }
+    return false;
+  };
+
+  // Public pages (no sidebar — clean full-width SaaS header)
+  if (!user) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#f5f7f9] text-slate-900">
+        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+            <Link to="/" className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-[#ffb7c5] text-slate-900">
+                <Car className="h-4 w-4" />
+              </div>
+              <span className="text-[15px] font-semibold tracking-tight text-slate-900">
+                Pink<span className="text-rose-600">Path</span>
+              </span>
+              <span className="hidden rounded-sm border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 sm:inline">
+                Women-Only Auto
+              </span>
+            </Link>
+
+            <div className="flex items-center gap-2">
+              <Link
+                to="/login"
+                className="rounded-sm border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                Log in
+              </Link>
+              <Link
+                to="/signup"
+                className="rounded-sm bg-[#ffb7c5] px-3 py-1.5 text-xs font-medium text-slate-900 transition hover:bg-[#ffa0b3]"
+              >
+                Get started
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1">{children}</main>
+
+        <footer className="border-t border-slate-200 bg-white py-4">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-1.5 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
+            <p>© {new Date().getFullYear()} PinkPath — Women-Only Auto Service</p>
+            <p>Face verified · RC approved · OTP protected · SOS enabled</p>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
+  // Authenticated workspace with crisp Auto-Hide Sidebar
+  return (
+    <div className="flex min-h-screen bg-[#f5f7f9] text-slate-900">
+      {/* Mobile Backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Auto-Hide Desktop Sidebar (icon rail expands smoothly on hover or pin) */}
+      <aside
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200 bg-white shadow-sm transition-[width,transform] duration-200 ease-out',
+          // Mobile slide-over
+          mobileOpen ? 'w-60 translate-x-0' : '-translate-x-full lg:translate-x-0',
+          // Desktop auto-hide width
+          isExpanded ? 'lg:w-60' : 'lg:w-[60px]'
+        )}
+      >
+        {/* Sidebar Brand Header */}
+        <div
+          className={cn(
+            'flex h-14 items-center border-b border-slate-200 px-3',
+            isExpanded || mobileOpen ? 'justify-between' : 'justify-center'
+          )}
+        >
+          <Link
+            to={getRoleHomePath(user.userType)}
+            onClick={() => setMobileOpen(false)}
+            className="flex min-w-0 items-center gap-2.5 overflow-hidden"
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-[#ffb7c5] text-slate-900">
+              <Car className="h-4 w-4" />
+            </div>
+            {(isExpanded || mobileOpen) && (
+              <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight text-slate-900">
+                Pink<span className="text-rose-600">Path</span>
+              </span>
+            )}
+          </Link>
+
+          {isExpanded && (
+            <button
+              type="button"
+              onClick={() => setPinned((p) => !p)}
+              title={pinned ? 'Enable auto-hide sidebar' : 'Pin sidebar open'}
+              className="hidden shrink-0 rounded-sm p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:inline-flex"
+            >
+              {pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+            </button>
+          )}
+
+          {mobileOpen && (
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              className="shrink-0 rounded-sm p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
+              aria-label="Close sidebar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Nav Items */}
+        <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-2 py-3">
+          {sidebarItems.map((item) => {
+            const Icon = item.icon;
+            const active = isItemActive(item);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                title={item.label}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  'group relative flex h-9 items-center gap-3 rounded-sm px-2.5 text-[13px] font-medium transition-colors duration-150',
+                  active
+                    ? 'border-l-2 border-l-rose-600 bg-rose-50/80 text-rose-700'
+                    : 'border-l-2 border-l-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                )}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span
+                  className={cn(
+                    'flex-1 truncate whitespace-nowrap transition-opacity duration-150',
+                    isExpanded || mobileOpen ? 'opacity-100' : 'opacity-0'
+                  )}
+                >
+                  {item.label}
+                </span>
+                {item.badge && (
+                  <span
+                    className={cn(
+                      'inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-red-600 px-1 text-[10px] font-semibold text-white',
+                      !(isExpanded || mobileOpen) &&
+                        'absolute right-1 top-1 h-4 min-w-4 px-0.5 text-[9px]'
+                    )}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Bottom User & Logout */}
+        <div className="border-t border-slate-200 p-2">
+          <div className="flex items-center gap-2.5 rounded-sm px-2 py-1.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-slate-100 text-xs font-semibold text-slate-700">
+              {user.fullName?.charAt(0)?.toUpperCase() || 'U'}
+            </div>
+            <div
+              className={cn(
+                'min-w-0 flex-1 overflow-hidden leading-tight transition-opacity duration-150',
+                isExpanded || mobileOpen ? 'opacity-100' : 'opacity-0'
+              )}
+            >
+              <p className="truncate text-xs font-semibold text-slate-900">{user.fullName}</p>
+              <p className="truncate text-[11px] capitalize text-slate-500">{user.userType}</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Sign out"
+            className="mt-1 flex h-9 w-full items-center gap-3 rounded-sm px-2.5 text-xs font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700"
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            <span
+              className={cn(
+                'whitespace-nowrap transition-opacity duration-150',
+                isExpanded || mobileOpen ? 'opacity-100' : 'opacity-0'
+              )}
+            >
+              Sign out
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Content Area (shifts smoothly ONLY when sidebar is pinned on desktop) */}
+      <div
+        className={cn(
+          'flex min-h-screen min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out',
+          pinned ? 'lg:pl-60' : 'lg:pl-[60px]'
+        )}
+      >
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-sm border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 lg:hidden"
+              aria-label="Open menu"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <span className="text-sm font-semibold capitalize text-slate-900">
+              {user.userType === 'admin'
+                ? 'Admin Workspace'
+                : user.userType === 'driver'
+                ? 'Driver Console'
+                : 'Pink Auto Booking'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <span
+              title={connected ? 'Connected to real-time updates' : 'Reconnecting to live updates...'}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-[11px] font-medium',
+                connected
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-700'
+              )}
+            >
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  connected ? 'animate-pulse bg-emerald-500' : 'bg-amber-500'
+                )}
+              />
+              {connected ? 'Live' : 'Syncing'}
+            </span>
+
+            {user.userType !== 'admin' && (
+              <StatusBadge status={user.faceVerificationStatus} />
+            )}
+          </div>
+        </header>
+
+        <main className="flex-1">{children}</main>
+
+        <footer className="border-t border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-500 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>© {new Date().getFullYear()} PinkPath — Women-Only Auto Service</p>
+            <p>Real-time updates enabled</p>
+          </div>
+        </footer>
+      </div>
+
+      {user.userType !== 'admin' && <SosButton floating />}
+    </div>
+  );
+}

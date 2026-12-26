@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-rose-50: #fff6f8;
+  --color-rose-100: #ffe9ee;
+  --color-rose-200: #ffd4de;
+  --color-rose-300: #ffc5d2;
+  --color-rose-400: #ffb7c5;
+  --color-rose-500: #ffb7c5;
+  --color-rose-600: #ffb7c5;
+  --color-rose-700: #8f2d47;
+  --color-rose-800: #732238;
+  --color-rose-900: #521828;
+}

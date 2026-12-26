@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1798266876889,
+      "tag": "0000_spicy_barracuda",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1798268902032,
+      "tag": "0001_futuristic_roxanne_simpson",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1798270385729,
+      "tag": "0002_curved_lyja",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1798272290626,
+      "tag": "0003_glossy_zarek",
+      "breakpoints": true
+    }
+  ]
+}

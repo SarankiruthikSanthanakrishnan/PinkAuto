@@ -1,0 +1,429 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import {
+  ArrowLeft,
+  Car,
+  KeyRound,
+  Loader2,
+  MapPin,
+  Navigation,
+  RefreshCw,
+  UserRound,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useRealtimeEvent } from '../context/RealtimeContext.jsx';
+import { StatusBadge } from '../components/StatusBadge.jsx';
+import { RideMap } from '../components/RideMap.jsx';
+import { SosButton } from '../components/SosButton.jsx';
+import { PinkInput } from '../components/PinkInput.jsx';
+import { parseDecimal } from '../lib/parsers.js';
+import { apiRequest, formatApiError } from '../lib/api.js';
+import { formatCurrency, formatDateTime, formatRiderSummary, getRoleHomePath } from '../lib/utils.js';
+
+export function RideDetailPage() {
+  const { rideId } = useParams();
+  const { user } = useAuth();
+
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [otpInput, setOtpInput] = useState('');
+  const [finalFareInput, setFinalFareInput] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState('paid');
+  const [cancelReason, setCancelReason] = useState('');
+  const [updating, setUpdating] = useState(false);
+
+  const loadRide = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await apiRequest(`/rides/${rideId}`);
+      setData(res);
+      setFinalFareInput(String(res.ride.finalFare || res.ride.estimatedFare));
+    } catch (err) {
+      if (!silent) toast.error(formatApiError(err));
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [rideId]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadRide();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadRide]);
+
+  useRealtimeEvent('ride:updated', (event) => {
+    if (!event?.payload?.rideId || String(event.payload.rideId) === String(rideId)) {
+      loadRide({ silent: true });
+    }
+  });
+
+  useRealtimeEvent('driver:location', (event) => {
+    const p = event?.payload;
+    if (!p) return;
+    setData((prev) => {
+      if (!prev?.driver || Number(prev.driver.id) !== Number(p.driverId)) return prev;
+      return {
+        ...prev,
+        driver: {
+          ...prev.driver,
+          currentLat: p.lat,
+          currentLng: p.lng,
+          isOnline: p.isOnline ?? prev.driver.isOnline,
+          locationUpdatedAt: p.updatedAt || prev.driver.locationUpdatedAt,
+        },
+      };
+    });
+  });
+
+  const updateStatus = async (payload) => {
+    setUpdating(true);
+    try {
+      const res = await apiRequest(`/rides/${rideId}/status`, {
+        method: 'PATCH',
+        body: payload,
+      });
+      toast.success(res.message);
+      setOtpInput('');
+      setCancelReason('');
+      await loadRide({ silent: true });
+    } catch (err) {
+      toast.error(formatApiError(err));
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  if (loading && !data) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-rose-600" />
+      </div>
+    );
+  }
+
+  const ride = data?.ride;
+  const isDriver = user?.userType === 'driver';
+  const isPassenger = user?.userType === 'passenger';
+  const canCancel = ride && ['requested', 'accepted', 'arrived'].includes(ride.status);
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 pb-20 pt-5 sm:px-6">
+      <div className="mb-4 flex items-center justify-between">
+        <Link
+          to={getRoleHomePath(user?.userType)}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to dashboard
+        </Link>
+        <div className="flex items-center gap-2">
+          {ride && (isPassenger || isDriver) && (
+            <SosButton rideId={ride.id} label="SOS Help" />
+          )}
+          <button
+            type="button"
+            onClick={() => loadRide()}
+            className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {ride && (
+        <div className="space-y-6">
+          {/* Header Card */}
+          <div className="rounded-sm border border-slate-200 bg-white p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-sm font-bold text-slate-800">{ride.rideCode}</span>
+                  <StatusBadge status={ride.status} />
+                  <StatusBadge status={ride.paymentStatus} label={`Payment: ${ride.paymentStatus}`} />
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Booked {formatDateTime(ride.createdAt)} • Pink Auto •{' '}
+                  {formatRiderSummary(ride.coPassengerCount)} • {ride.paymentMethod.toUpperCase()}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs font-medium text-slate-500">
+                  {ride.finalFare ? 'Final Fare' : 'Estimated Fare'}
+                </p>
+                <p className="text-2xl font-semibold text-rose-600">
+                  {formatCurrency(ride.finalFare || ride.estimatedFare)}
+                </p>
+                {Number(ride.discountAmount || 0) > 0 && (
+                  <p className="text-[11px] font-medium text-emerald-700">
+                    Saved {formatCurrency(ride.discountAmount)}
+                    {ride.appliedOfferCode ? ` (${ride.appliedOfferCode})` : ''}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-200">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                  <MapPin className="h-3.5 w-3.5" /> Pickup
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{ride.pickupAddress}</p>
+                <p className="text-[11px] text-slate-500">
+                  {ride.pickupLat}, {ride.pickupLng}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-200">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-rose-700">
+                  <Navigation className="h-3.5 w-3.5" /> Dropoff
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{ride.dropoffAddress}</p>
+                <p className="text-[11px] text-slate-500">
+                  {ride.dropoffLat}, {ride.dropoffLng} • {ride.distanceKm} km
+                </p>
+              </div>
+            </div>
+
+            {ride.otp && (isPassenger || user?.userType === 'admin') && (
+              <div className="mt-4 flex items-center justify-between rounded-2xl bg-rose-50 px-4 py-3 ring-1 ring-rose-200">
+                <div className="flex items-center gap-2 text-xs font-semibold text-rose-800">
+                  <KeyRound className="h-4 w-4" />
+                  Pickup Start OTP (share only when the driver arrives)
+                </div>
+                <span className="font-mono text-xl font-semibold tracking-widest text-rose-700">
+                  {ride.otp}
+                </span>
+              </div>
+            )}
+
+            {ride.cancellationReason && (
+              <p className="mt-4 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
+                Cancellation reason: {ride.cancellationReason}
+              </p>
+            )}
+          </div>
+
+          {/* Route Map (with live driver position + saved completed trail) */}
+          <div className="space-y-2">
+            {ride.status === 'completed' && ride.actualDistanceKm && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs text-emerald-800">
+                <span className="font-medium">Completed trip map saved</span>
+                <span>
+                  Actual distance: <span className="font-semibold">{ride.actualDistanceKm} km</span>
+                  {Array.isArray(ride.routePath) && ride.routePath.length >= 2
+                    ? ` · ${ride.routePath.length} GPS points`
+                    : ''}
+                </span>
+              </div>
+            )}
+            <RideMap
+              pickup={{ address: ride.pickupAddress, lat: ride.pickupLat, lng: ride.pickupLng }}
+              dropoff={{ address: ride.dropoffAddress, lat: ride.dropoffLat, lng: ride.dropoffLng }}
+              driverOrigin={
+                data.driver &&
+                data.driver.currentLat !== null &&
+                data.driver.currentLng !== null
+                  ? { lat: data.driver.currentLat, lng: data.driver.currentLng }
+                  : null
+              }
+              showDriverToPickupFirst={['accepted', 'arrived'].includes(ride.status)}
+              drivers={
+                data.driver &&
+                ['accepted', 'arrived', 'started'].includes(ride.status) &&
+                data.driver.currentLat !== null &&
+                data.driver.currentLng !== null
+                  ? [
+                      {
+                        driverId: data.driver.id,
+                        fullName: data.driver.fullName,
+                        lat: data.driver.currentLat,
+                        lng: data.driver.currentLng,
+                        vehicle: data.vehicle,
+                      },
+                    ]
+                  : []
+              }
+              recordedPath={Array.isArray(ride.routePath) ? ride.routePath : []}
+              heightClass="h-64 sm:h-80"
+            />
+          </div>
+
+          {/* Parties */}
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="rounded-sm border border-slate-200 bg-white p-4">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                <UserRound className="h-3.5 w-3.5" /> Passenger
+              </p>
+              <p className="mt-2 text-sm font-bold text-slate-900">
+                {data.passenger?.fullName || '—'}
+              </p>
+              <p className="text-xs text-slate-500">{data.passenger?.phone || '—'}</p>
+            </div>
+            <div className="rounded-sm border border-slate-200 bg-white p-4">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                <UserRound className="h-3.5 w-3.5" /> Driver
+              </p>
+              <p className="mt-2 text-sm font-bold text-slate-900">
+                {data.driver?.fullName || 'Not assigned yet'}
+              </p>
+              <p className="text-xs text-slate-500">{data.driver?.phone || '—'}</p>
+            </div>
+            <div className="rounded-sm border border-slate-200 bg-white p-4">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                <Car className="h-3.5 w-3.5" /> Vehicle
+              </p>
+              {data.vehicle ? (
+                <>
+                  <p className="mt-2 font-mono text-sm font-bold text-slate-900">
+                    {data.vehicle.registrationNumber}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {data.vehicle.color} {data.vehicle.make} {data.vehicle.model}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-2 text-sm text-slate-400">Pending</p>
+              )}
+            </div>
+          </div>
+
+          {/* Driver Controls */}
+          {isDriver && ['accepted', 'arrived', 'started'].includes(ride.status) && (
+            <div className="rounded-sm border border-slate-200 bg-white p-5">
+              <h2 className="text-base font-bold text-slate-900">Update Ride Status</h2>
+
+              {ride.status === 'accepted' && (
+                <button
+                  type="button"
+                  disabled={updating}
+                  onClick={() => updateStatus({ status: 'arrived', note: 'Driver arrived at pickup' })}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                >
+                  {updating && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Mark Arrived at Pickup
+                </button>
+              )}
+
+              {ride.status === 'arrived' && (
+                <div className="mt-4 flex flex-wrap items-end gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Passenger 4-Digit OTP
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={otpInput}
+                      onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
+                      placeholder="1234"
+                      className="w-36 rounded-xl border border-slate-200 px-3.5 py-2.5 font-mono text-sm tracking-widest outline-none focus:border-rose-400"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={updating || otpInput.length !== 4}
+                    onClick={() => updateStatus({ status: 'started', otp: otpInput })}
+                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {updating && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Verify OTP & Start Ride
+                  </button>
+                </div>
+              )}
+
+              {ride.status === 'started' && (
+                <div className="mt-4 flex flex-wrap items-end gap-3">
+                  <div className="w-40">
+                    <PinkInput
+                      label="Final Fare (INR)"
+                      numericMode="decimal"
+                      prefix="₹"
+                      value={finalFareInput}
+                      onChange={(e) => setFinalFareInput(e.target.value)}
+                      placeholder="0.00"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Payment Status
+                    </label>
+                    <select
+                      value={paymentStatus}
+                      onChange={(e) => setPaymentStatus(e.target.value)}
+                      className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400"
+                    >
+                      <option value="paid">Paid</option>
+                      <option value="pending">Pending</option>
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={updating}
+                    onClick={() =>
+                      updateStatus({
+                        status: 'completed',
+                        finalFare: parseDecimal(finalFareInput, Number(ride.estimatedFare)),
+                        paymentStatus,
+                      })
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    {updating && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Complete Ride
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Cancellation Box */}
+          {canCancel && (isPassenger || isDriver) && (
+            <div className="rounded-sm border border-slate-200 bg-white p-5">
+              <h2 className="text-sm font-bold text-slate-900">Cancel Ride</h2>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <input
+                  type="text"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="Enter cancellation reason"
+                  className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-rose-400"
+                />
+                <button
+                  type="button"
+                  disabled={updating || !cancelReason.trim()}
+                  onClick={() => updateStatus({ status: 'cancelled', reason: cancelReason.trim() })}
+                  className="rounded-xl bg-[#ffb7c5] px-4 py-2 text-xs font-bold text-slate-900 hover:bg-[#ffa0b3] disabled:opacity-50"
+                >
+                  Cancel Ride
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Status Timeline */}
+          <div className="rounded-sm border border-slate-200 bg-white p-5">
+            <h2 className="text-base font-bold text-slate-900">Status History</h2>
+            <div className="mt-4 space-y-3">
+              {(data.statusHistory || []).map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-2.5 ring-1 ring-slate-100"
+                >
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={entry.toStatus} />
+                    <span className="text-xs text-slate-700">{entry.note || 'Status changed'}</span>
+                  </div>
+                  <span className="text-[11px] text-slate-500">
+                    {formatDateTime(entry.createdAt)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
