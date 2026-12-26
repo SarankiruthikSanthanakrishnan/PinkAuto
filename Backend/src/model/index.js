@@ -7,6 +7,7 @@ import { rides, rideStatusHistory, sosAlerts } from './ride.model.js';
 import { fareSettings, festivalOffers } from './pricing.model.js';
 import { driverSettlements } from './settlement.model.js';
 import { rideInvoices } from './invoice.model.js';
+import { reviews, contactMessages } from './feedback.model.js';
 
 export const usersRelations = relations(users, ({ one, many }) => ({
   passengerProfile: one(passengers, {
@@ -167,6 +168,21 @@ export const rideInvoicesRelations = relations(rideInvoices, ({ one }) => ({
   }),
 }));
 
+export const reviewsRelations = relations(reviews, ({ one }) => ({
+  user: one(users, {
+    fields: [reviews.userId],
+    references: [users.id],
+  }),
+  ride: one(rides, {
+    fields: [reviews.rideId],
+    references: [rides.id],
+  }),
+  driver: one(drivers, {
+    fields: [reviews.driverId],
+    references: [drivers.id],
+  }),
+}));
+
 export {
   users,
   faceVerifications,
@@ -182,4 +198,6 @@ export {
   festivalOffers,
   driverSettlements,
   rideInvoices,
+  reviews,
+  contactMessages,
 };

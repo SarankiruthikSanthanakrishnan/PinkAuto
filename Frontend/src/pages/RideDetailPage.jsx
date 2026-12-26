@@ -18,6 +18,7 @@ import { RideMap } from '../components/RideMap.jsx';
 import { SosButton } from '../components/SosButton.jsx';
 import { PinkInput } from '../components/PinkInput.jsx';
 import { CustomerInvoiceModal } from '../components/CustomerInvoiceModal.jsx';
+import { StarRating } from '../components/StarRating.jsx';
 import { parseDecimal } from '../lib/parsers.js';
 import { apiRequest, formatApiError } from '../lib/api.js';
 import {
@@ -41,6 +42,10 @@ export function RideDetailPage() {
   const [updating, setUpdating] = useState(false);
   const [invoiceData, setInvoiceData] = useState(null);
   const [loadingInvoice, setLoadingInvoice] = useState(false);
+  const [rideReview, setRideReview] = useState(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   const loadRide = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -77,6 +82,49 @@ export function RideDetailPage() {
       toast.error(formatApiError(err));
     } finally {
       setLoadingInvoice(false);
+    }
+  };
+
+  useEffect(() => {
+    if (data?.ride?.status !== 'completed') return undefined;
+    let active = true;
+    apiRequest(`/feedback/reviews/ride/${rideId}`)
+      .then((res) => {
+        if (active) setRideReview(res.review || null);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [data?.ride?.status, rideId]);
+
+  const handleSubmitRideReview = async (e) => {
+    e.preventDefault();
+    if (!reviewRating) {
+      toast.error('Please select a star rating.');
+      return;
+    }
+    setSubmittingReview(true);
+    try {
+      const res = await apiRequest('/feedback/reviews', {
+        method: 'POST',
+        body: {
+          reviewType: 'ride',
+          rideId: Number(rideId),
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+        },
+      });
+      setRideReview({
+        ...res.review,
+        authorName: user?.fullName || 'You',
+      });
+      setReviewComment('');
+      toast.success(res.message || 'Thank you for rating your ride!');
+    } catch (err) {
+      toast.error(formatApiError(err));
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
@@ -454,6 +502,72 @@ export function RideDetailPage() {
                   Cancel Ride
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Completed Ride Review & Star Rating */}
+          {ride.status === 'completed' && (rideReview || isPassenger) && (
+            <div className="rounded-sm border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    {rideReview ? 'Ride Review & Rating' : 'Rate & Review Your Ride'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {rideReview
+                      ? 'Feedback recorded for this completed Pink Auto trip.'
+                      : 'How was your trip? Share your star rating and experience with PinkPath.'}
+                  </p>
+                </div>
+                {rideReview && <StarRating value={rideReview.rating} readOnly showLabel />}
+              </div>
+
+              {rideReview ? (
+                <div className="mt-3 rounded-sm border border-emerald-200 bg-emerald-50/50 p-3.5 text-xs text-slate-700">
+                  {rideReview.comment ? (
+                    <p className="leading-relaxed">{rideReview.comment}</p>
+                  ) : (
+                    <p className="italic text-slate-500">Rated {rideReview.rating} out of 5 stars.</p>
+                  )}
+                  <p className="mt-2 text-[10px] text-slate-500">
+                    By {rideReview.authorName || 'Passenger'} · {formatDateTime(rideReview.createdAt)}
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitRideReview} className="mt-4 space-y-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                      Your Star Rating
+                    </label>
+                    <StarRating
+                      value={reviewRating}
+                      onChange={setReviewRating}
+                      size="lg"
+                      showLabel
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      Review Comment (optional)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={reviewComment}
+                      onChange={(e) => setReviewComment(e.target.value)}
+                      placeholder="Share how safe, punctual, and comfortable your Pink Auto ride was..."
+                      className="w-full rounded-sm border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#ffb7c5]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={submittingReview}
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-[#ffb7c5] px-4 py-2 text-xs font-medium text-slate-900 transition hover:bg-[#ffa0b3] disabled:opacity-60"
+                  >
+                    {submittingReview && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Submit Ride Review
+                  </button>
+                </form>
+              )}
             </div>
           )}
 

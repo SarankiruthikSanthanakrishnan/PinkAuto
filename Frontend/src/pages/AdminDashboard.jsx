@@ -20,6 +20,7 @@ import { RideMap } from '../components/RideMap.jsx';
 import { PinkInput } from '../components/PinkInput.jsx';
 import { PinkDatePicker } from '../components/PinkDatePicker.jsx';
 import { AdminSettlementsPanel } from '../components/AdminSettlementsPanel.jsx';
+import { AdminFeedbackPanel } from '../components/AdminFeedbackPanel.jsx';
 import {
   parseDecimal,
   parseOptionalDecimal,
@@ -56,6 +57,7 @@ const VALID_TABS = new Set([
   'users',
   'rides',
   'settlements',
+  'feedback',
   'logs',
   'create-admin',
 ]);
@@ -1672,6 +1674,9 @@ export function AdminDashboard() {
 
       {/* Settlements Tab */}
       {!loading && activeTab === 'settlements' && <AdminSettlementsPanel />}
+
+      {/* Reviews & Contact Messages Tab */}
+      {!loading && activeTab === 'feedback' && <AdminFeedbackPanel />}
 
       {/* Audit Logs Tab */}
       {!loading && activeTab === 'logs' && (

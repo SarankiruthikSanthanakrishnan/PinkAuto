@@ -11,6 +11,7 @@ import sosRoutes from './routes/sos.routes.js';
 import pricingRoutes from './routes/pricing.routes.js';
 import eventsRoutes from './routes/events.routes.js';
 import invoiceRoutes from './routes/invoice.routes.js';
+import feedbackRoutes from './routes/feedback.routes.js';
 import { notFoundHandler, errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
@@ -52,6 +53,7 @@ app.use('/api/v1/sos', sosRoutes);
 app.use('/api/v1/pricing', pricingRoutes);
 app.use('/api/v1/events', eventsRoutes);
 app.use('/api/v1/invoices', invoiceRoutes);
+app.use('/api/v1/feedback', feedbackRoutes);
 
 // 404 & global error handling
 app.use(notFoundHandler);

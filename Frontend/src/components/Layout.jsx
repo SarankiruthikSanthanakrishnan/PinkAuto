@@ -9,6 +9,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  MessageSquareHeart,
   PhoneCall,
   Pin,
   PinOff,
@@ -115,6 +116,7 @@ export function Layout({ children }) {
         { to: '/admin?tab=rides', match: 'rides', label: 'Rides', icon: ClipboardList },
         { to: '/rides-invoices', match: '/rides-invoices', label: 'Live & Invoices', icon: ReceiptText },
         { to: '/admin?tab=settlements', match: 'settlements', label: 'Settlements', icon: Wallet },
+        { to: '/admin?tab=feedback', match: 'feedback', label: 'Reviews & Contact', icon: MessageSquareHeart },
         { to: '/admin?tab=logs', match: 'logs', label: 'Audit Logs', icon: FileCheck2 },
         ...(profile?.isSuperAdmin
           ? [{ to: '/admin?tab=create-admin', match: 'create-admin', label: 'Add Admin', icon: ShieldPlus }]
