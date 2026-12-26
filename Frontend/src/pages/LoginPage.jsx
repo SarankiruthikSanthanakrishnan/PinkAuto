@@ -124,7 +124,7 @@ export function LoginPage() {
         </div>
 
         {error && (
-          <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
+          <div className="mt-5 flex items-start gap-2.5 rounded-sm bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -231,7 +231,7 @@ export function LoginPage() {
             </Link>
           </p>
         ) : (
-          <p className="mt-6 rounded-xl bg-slate-50 px-3 py-2 text-center text-[11px] text-slate-500">
+          <p className="mt-6 rounded-sm bg-slate-50 px-3 py-2 text-center text-[11px] text-slate-500">
             Admin accounts are provisioned by the system seed script or a super admin.
           </p>
         )}

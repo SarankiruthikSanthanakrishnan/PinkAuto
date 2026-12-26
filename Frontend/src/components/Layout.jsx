@@ -7,15 +7,20 @@ import {
   FileCheck2,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
+  PhoneCall,
   Pin,
   PinOff,
+  ReceiptText,
   ScanFace,
   ShieldAlert,
+  ShieldCheck,
   ShieldPlus,
   Tag,
   UserRound,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -58,12 +63,10 @@ export function Layout({ children }) {
     if (user?.userType === 'admin') {
       if (event?.type === 'sos:created') {
         const alertId = event?.payload?.alertId;
-        toast.error(
-          alertId
-            ? `New Emergency SOS Alert #${alertId} received!`
-            : 'New Emergency SOS Alert received!',
-          { id: alertId ? `sos-created-${alertId}` : undefined, duration: 6000 }
-        );
+        toast.error('New emergency SOS alert received.', {
+          id: alertId ? `sos-created-${alertId}` : undefined,
+          duration: 6000,
+        });
       }
       apiRequest('/admin/dashboard')
         .then((res) => setActiveSosCount(Number(res.stats?.activeSosAlerts || 0)))
@@ -75,11 +78,11 @@ export function Layout({ children }) {
       const alertId = event?.payload?.alertId;
       const status = event?.payload?.status;
       if (status === 'acknowledged') {
-        toast.success(`Safety Team acknowledged your SOS Alert #${alertId}.`, {
+        toast.success('Safety Team acknowledged your SOS alert.', {
           id: `sos-${alertId}-acknowledged`,
         });
       } else if (status === 'resolved') {
-        toast.success(`Your SOS Alert #${alertId} has been resolved.`, {
+        toast.success('Your SOS alert has been resolved.', {
           id: `sos-${alertId}-resolved`,
         });
       }
@@ -110,6 +113,8 @@ export function Layout({ children }) {
         { to: '/admin?tab=drivers', match: 'drivers', label: 'Drivers & RC', icon: Car },
         { to: '/admin?tab=users', match: 'users', label: 'Users', icon: Users },
         { to: '/admin?tab=rides', match: 'rides', label: 'Rides', icon: ClipboardList },
+        { to: '/rides-invoices', match: '/rides-invoices', label: 'Live & Invoices', icon: ReceiptText },
+        { to: '/admin?tab=settlements', match: 'settlements', label: 'Settlements', icon: Wallet },
         { to: '/admin?tab=logs', match: 'logs', label: 'Audit Logs', icon: FileCheck2 },
         ...(profile?.isSuperAdmin
           ? [{ to: '/admin?tab=create-admin', match: 'create-admin', label: 'Add Admin', icon: ShieldPlus }]
@@ -119,7 +124,9 @@ export function Layout({ children }) {
     ? [
         { to: '/driver?tab=available', match: 'available', label: 'Available Rides', icon: Car },
         { to: '/driver?tab=my-rides', match: 'my-rides', label: 'My Rides', icon: ClipboardList },
+        { to: '/rides-invoices', match: '/rides-invoices', label: 'Invoices', icon: ReceiptText },
         { to: '/driver?tab=vehicles', match: 'vehicles', label: 'Vehicles & RC', icon: FileCheck2 },
+        { to: '/driver?tab=settlements', match: 'settlements', label: 'Settlements', icon: Wallet },
         { to: '/driver?tab=profile', match: 'profile', label: 'License Profile', icon: UserRound },
         ...(user.faceVerificationStatus !== 'verified'
           ? [{ to: '/verify-face', match: '/verify-face', label: 'Face Auth', icon: ScanFace }]
@@ -127,6 +134,7 @@ export function Layout({ children }) {
       ]
     : [
         { to: '/passenger', match: '/passenger', label: 'Book & Rides', icon: Car },
+        { to: '/rides-invoices', match: '/rides-invoices', label: 'Rides & Invoices', icon: ReceiptText },
         ...(user.faceVerificationStatus !== 'verified'
           ? [{ to: '/verify-face', match: '/verify-face', label: 'Face Auth', icon: ScanFace }]
           : []),
@@ -180,12 +188,126 @@ export function Layout({ children }) {
           </div>
         </header>
 
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
 
-        <footer className="border-t border-slate-200 bg-white py-4">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-1.5 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
-            <p>© {new Date().getFullYear()} PinkPath — Women-Only Auto Service</p>
-            <p>Face verified · RC approved · OTP protected · SOS enabled</p>
+        <footer className="border-t border-slate-200 bg-white">
+          <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+              {/* Brand */}
+              <div className="min-w-0 space-y-3">
+                <Link to="/" className="inline-flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-[#ffb7c5] text-slate-900">
+                    <Car className="h-4 w-4" />
+                  </div>
+                  <span className="text-[15px] font-semibold tracking-tight text-slate-900">
+                    Pink<span className="text-rose-600">Path</span>
+                  </span>
+                </Link>
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Women-only Pink Auto rides verified by local AI face authentication, RC document
+                  approval, pickup OTP, and 24×7 SOS safety tracking.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-sm border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                    <ShieldCheck className="h-3 w-3" />
+                    Face Verified
+                  </span>
+                  <span className="rounded-sm border border-[#ffb7c5] bg-[#fff5f7] px-2 py-0.5 text-[10px] font-medium text-slate-800">
+                    Auto-Only
+                  </span>
+                </div>
+              </div>
+
+              {/* Platform Links */}
+              <div className="min-w-0 space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-900">
+                  Platform
+                </h3>
+                <ul className="space-y-2 text-xs text-slate-600">
+                  <li>
+                    <Link to="/" className="transition hover:text-slate-900">
+                      Home
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/login" className="transition hover:text-slate-900">
+                      Sign in
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/signup" className="transition hover:text-slate-900">
+                      Book a Pink Auto
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/signup" className="transition hover:text-slate-900">
+                      Drive with PinkPath
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Safety & Emergency Helplines */}
+              <div className="min-w-0 space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-900">
+                  Emergency Helplines
+                </h3>
+                <div className="space-y-2 text-xs">
+                  <a
+                    href="tel:112"
+                    className="flex items-center justify-between rounded-sm border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <PhoneCall className="h-3.5 w-3.5" />
+                      National Emergency
+                    </span>
+                    <span className="font-mono font-semibold">112</span>
+                  </a>
+                  <a
+                    href="tel:1091"
+                    className="flex items-center justify-between rounded-sm border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <ShieldAlert className="h-3.5 w-3.5" />
+                      Women Helpline
+                    </span>
+                    <span className="font-mono font-semibold">1091</span>
+                  </a>
+                  <a
+                    href="tel:100"
+                    className="flex items-center justify-between rounded-sm border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <PhoneCall className="h-3.5 w-3.5" />
+                      Police Control
+                    </span>
+                    <span className="font-mono font-semibold">100</span>
+                  </a>
+                </div>
+              </div>
+
+              {/* Service Hub */}
+              <div className="min-w-0 space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-900">
+                  Service Hub
+                </h3>
+                <div className="space-y-2 text-xs text-slate-600">
+                  <p className="flex items-start gap-1.5">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+                    <span>Srirangam, Tiruchirappalli, Tamil Nadu</span>
+                  </p>
+                  <p className="text-slate-500">
+                    Up to 3 women riders per auto · Instant pickup OTP · Transparent fare invoices
+                    &amp; daily driver settlements.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-[11px] text-slate-500 sm:flex-row">
+              <p>© {new Date().getFullYear()} PinkPath — Women-Only Auto Service. All rights reserved.</p>
+              <p>Face verified · RC approved · OTP protected · Live SOS</p>
+            </div>
           </div>
         </footer>
       </div>
@@ -342,7 +464,7 @@ export function Layout({ children }) {
       {/* Content Area (shifts smoothly ONLY when sidebar is pinned on desktop) */}
       <div
         className={cn(
-          'flex min-h-screen min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out',
+          'flex min-h-screen min-w-0 flex-1 flex-col overflow-x-hidden transition-[padding-left] duration-200 ease-out',
           pinned ? 'lg:pl-60' : 'lg:pl-[60px]'
         )}
       >
@@ -390,12 +512,54 @@ export function Layout({ children }) {
           </div>
         </header>
 
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1 pb-16 sm:pb-6">{children}</main>
 
         <footer className="border-t border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-500 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p>© {new Date().getFullYear()} PinkPath — Women-Only Auto Service</p>
-            <p>Real-time updates enabled</p>
+          <div className="flex flex-col items-start justify-between gap-2.5 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-[#ffb7c5] text-slate-900">
+                <Car className="h-3 w-3" />
+              </span>
+              <span className="font-medium text-slate-700">PinkPath</span>
+              <span className="text-slate-300">|</span>
+              <span>© {new Date().getFullYear()} Women-Only Auto Service</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                SOS:
+              </span>
+              <a
+                href="tel:112"
+                className="rounded-sm border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+              >
+                112
+              </a>
+              <a
+                href="tel:1091"
+                className="rounded-sm border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+              >
+                1091
+              </a>
+              <a
+                href="tel:100"
+                className="rounded-sm border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+              >
+                100
+              </a>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  connected ? 'bg-emerald-500' : 'bg-amber-500'
+                )}
+              />
+              <span className={connected ? 'text-emerald-700' : 'text-amber-700'}>
+                {connected ? 'Real-time sync active' : 'Reconnecting...'}
+              </span>
+            </div>
           </div>
         </footer>
       </div>

@@ -441,12 +441,11 @@ export const getOnlineDrivers = asyncHandler(async (req, res) => {
     }
   }
 
-  let list = rows
-    .filter((r) => r.lat !== null && r.lng !== null)
-    .map((r) => ({
-      ...r,
-      vehicle: vehicleMap.get(r.driverId) || null,
-    }));
+  let list = rows.map((r) => ({
+    ...r,
+    hasLocation: r.lat !== null && r.lng !== null,
+    vehicle: vehicleMap.get(r.driverId) || null,
+  }));
 
   if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng)) {
     list = optimizeByHaversine(pickupLat, pickupLng, list);

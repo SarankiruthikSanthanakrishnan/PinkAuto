@@ -78,12 +78,35 @@ export async function apiRequest(path, options = {}) {
 
 export function getProtectedFileApiPath(relativePath) {
   if (!relativePath) return null;
-  const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const cleaned = String(relativePath).trim();
+  if (/^https?:\/\//i.test(cleaned)) {
+    try {
+      const url = new URL(cleaned);
+      const parts = url.pathname.replace(/^\/+/, '').split('/');
+      if (parts.length >= 2) {
+        return `/files/${encodeURIComponent(parts[parts.length - 2])}/${encodeURIComponent(parts[parts.length - 1])}`;
+      }
+    } catch {
+      return null;
+    }
+  }
+  const normalized = cleaned.replace(/\\/g, '/').replace(/^\/+/, '');
   const parts = normalized.split('/');
   if (parts.length < 2) return null;
   const filename = parts[parts.length - 1];
   const folder = parts[parts.length - 2];
   return `/files/${encodeURIComponent(folder)}/${encodeURIComponent(filename)}`;
+}
+
+export function getLocalFileUrl(relativePath) {
+  const apiPath = getProtectedFileApiPath(relativePath);
+  if (!apiPath) return null;
+  if (/^https?:\/\//i.test(API_BASE)) {
+    return `${API_BASE.replace(/\/+$/, '')}${apiPath}`;
+  }
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
+  const base = API_BASE.startsWith('/') ? API_BASE : `/${API_BASE}`;
+  return `${origin}${base.replace(/\/+$/, '')}${apiPath}`;
 }
 
 export async function fetchProtectedFileBlob(relativePath) {

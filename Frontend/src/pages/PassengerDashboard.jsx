@@ -9,7 +9,6 @@ import {
   Loader2,
   MapPin,
   Navigation,
-  RefreshCw,
   ScanFace,
   Tag,
   Users,
@@ -292,7 +291,7 @@ export function PassengerDashboard() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-20 pt-5 sm:px-6">
+    <div className="w-full px-4 pb-20 pt-5 sm:px-6">
       {/* Compact Workspace Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -307,14 +306,6 @@ export function PassengerDashboard() {
           <span className="rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600">
             {profile?.totalRides ?? rides.length} total rides
           </span>
-          <button
-            type="button"
-            onClick={() => fetchRides()}
-            className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </button>
         </div>
       </div>
 
@@ -367,14 +358,17 @@ export function PassengerDashboard() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="rounded-sm border border-slate-200 bg-slate-50 px-3 py-1.5 text-center">
-                <p className="flex items-center justify-center gap-1 text-[10px] font-medium uppercase text-slate-500">
-                  <KeyRound className="h-2.5 w-2.5" /> OTP
-                </p>
-                <p className="font-mono text-sm font-bold tracking-widest text-slate-900">
-                  {activeRide.otp}
-                </p>
-              </div>
+              {activeRide.otp &&
+                ['requested', 'accepted', 'arrived'].includes(activeRide.status) && (
+                  <div className="rounded-sm border border-slate-200 bg-slate-50 px-3 py-1.5 text-center">
+                    <p className="flex items-center justify-center gap-1 text-[10px] font-medium uppercase text-slate-500">
+                      <KeyRound className="h-2.5 w-2.5" /> OTP
+                    </p>
+                    <p className="font-mono text-sm font-semibold tracking-widest text-slate-900">
+                      {activeRide.otp}
+                    </p>
+                  </div>
+                )}
               <Link
                 to={`/rides/${activeRide.id}`}
                 className="rounded-sm border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 transition hover:bg-slate-50"
@@ -388,9 +382,9 @@ export function PassengerDashboard() {
       )}
 
       {/* Main Split Workspace */}
-      <div className="mt-4 grid gap-4 lg:grid-cols-12">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Booking Form Panel */}
-        <section className="order-2 lg:order-1 lg:col-span-5">
+        <section className="order-2 min-w-0 lg:order-1 lg:col-span-5">
           <div className="rounded-sm border border-slate-200 bg-white">
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
               <div className="flex items-center gap-2">
@@ -527,7 +521,7 @@ export function PassengerDashboard() {
                   <Users className="h-3.5 w-3.5 text-slate-500" />
                   Co-passengers (max 2)
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
                   {CO_PASSENGER_OPTIONS.map((opt) => (
                     <button
                       key={opt.value}
@@ -548,7 +542,7 @@ export function PassengerDashboard() {
               </div>
 
               {/* Payment & Note */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">Payment</label>
                   <select
@@ -581,13 +575,13 @@ export function PassengerDashboard() {
                   Festival offer / promo code
                 </label>
 
-                <div className="flex gap-1.5">
+                <div className="flex flex-col gap-1.5 min-[380px]:flex-row">
                   <input
                     type="text"
                     value={offerInput}
                     onChange={(e) => setOfferInput(e.target.value.toUpperCase())}
                     placeholder="Enter code (e.g. PONGAL20)"
-                    className="flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs uppercase outline-none focus:border-rose-500"
+                    className="min-w-0 flex-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs uppercase outline-none focus:border-rose-500"
                   />
                   {appliedOffer ? (
                     <button
@@ -691,7 +685,7 @@ export function PassengerDashboard() {
         </section>
 
         {/* Map Panel */}
-        <section className="order-1 space-y-2 lg:order-2 lg:col-span-7">
+        <section className="order-1 min-w-0 space-y-2 lg:order-2 lg:col-span-7">
           {onlineDrivers.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs">
               <span className="inline-flex items-center gap-2 font-medium text-emerald-800">
@@ -716,25 +710,25 @@ export function PassengerDashboard() {
             dropoff={{ address: dropoffAddress, lat: dropoffLat, lng: dropoffLng }}
             drivers={onlineDrivers}
             driverOrigin={(() => {
-              // Prefer assigned driver's live location during active accepted/arrived ride,
-              // otherwise show shortest route from nearest Haversine-ranked online driver to pickup.
+              // Only show Driver -> Pickup route ONCE a driver is actually assigned to the ride.
               if (activeRide?.driverId && ['accepted', 'arrived'].includes(activeRide.status)) {
                 const assigned = onlineDrivers.find(
                   (d) => Number(d.driverId) === Number(activeRide.driverId)
                 );
-                if (assigned?.lat !== undefined && assigned?.lng !== undefined) {
+                if (
+                  assigned?.lat !== null &&
+                  assigned?.lat !== undefined &&
+                  assigned?.lng !== null &&
+                  assigned?.lng !== undefined
+                ) {
                   return { lat: assigned.lat, lng: assigned.lng };
                 }
               }
-              const nearest = onlineDrivers[0];
-              return nearest?.lat !== undefined && nearest?.lng !== undefined
-                ? { lat: nearest.lat, lng: nearest.lng }
-                : null;
+              return null;
             })()}
-            showDriverToPickupFirst={
-              Boolean(onlineDrivers.length > 0) &&
-              !(activeRide?.status === 'started')
-            }
+            showDriverToPickupFirst={Boolean(
+              activeRide?.driverId && ['accepted', 'arrived'].includes(activeRide.status)
+            )}
             onSelectPickup={({ address, lat, lng }) => {
               setPickupAddress(address);
               setPickupLat(String(lat));
@@ -826,11 +820,12 @@ export function PassengerDashboard() {
                       <td className="whitespace-nowrap px-4 py-3">
                         <div className="flex flex-col items-start gap-1">
                           <StatusBadge status={ride.status} />
-                          {['requested', 'accepted', 'arrived'].includes(ride.status) && (
-                            <span className="font-mono text-[10px] font-semibold text-slate-600">
-                              OTP {ride.otp}
-                            </span>
-                          )}
+                          {ride.otp &&
+                            ['requested', 'accepted', 'arrived'].includes(ride.status) && (
+                              <span className="font-mono text-[10px] font-semibold text-slate-600">
+                                OTP {ride.otp}
+                              </span>
+                            )}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">

@@ -24,16 +24,54 @@ function parseCoord(val) {
   return Number.isFinite(num) && Math.abs(num) > 0.0001 ? num : null;
 }
 
-function createPinElement(label, variant) {
+function createPinElement(label, variant, meta = null) {
   if (variant === 'driver') {
     const wrapper = document.createElement('div');
-    wrapper.className =
-      'flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-[#ffb7c5] bg-white shadow-md ring-2 ring-white transition-transform hover:scale-110';
+    wrapper.className = 'group relative flex cursor-pointer items-center justify-center';
+
+    // Custom Tailwind hover label: Driver Name (line 1) + Role (line 2) + optional vehicle/distance
+    const tooltip = document.createElement('div');
+    tooltip.className =
+      'pointer-events-none absolute bottom-full left-1/2 z-50 mb-2.5 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-sm border border-[#ffb7c5] bg-white px-2.5 py-1.5 text-left opacity-0 shadow-md transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100';
+
+    const nameEl = document.createElement('p');
+    nameEl.className = 'text-xs font-semibold leading-tight text-slate-900';
+    nameEl.textContent = meta?.name || 'PinkPath Driver';
+    tooltip.appendChild(nameEl);
+
+    const roleEl = document.createElement('p');
+    roleEl.className = 'mt-0.5 text-[10px] font-medium leading-tight text-rose-700';
+    roleEl.textContent = meta?.role || 'Pink Auto Driver';
+    tooltip.appendChild(roleEl);
+
+    const extraParts = [];
+    if (meta?.vehicleReg) extraParts.push(meta.vehicleReg);
+    if (meta?.distanceKm !== null && meta?.distanceKm !== undefined) {
+      extraParts.push(`${meta.distanceKm} km away`);
+    }
+    if (extraParts.length > 0) {
+      const extraEl = document.createElement('p');
+      extraEl.className = 'mt-0.5 font-mono text-[10px] leading-tight text-slate-500';
+      extraEl.textContent = extraParts.join(' · ');
+      tooltip.appendChild(extraEl);
+    }
+
+    const arrow = document.createElement('div');
+    arrow.className =
+      'absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-r border-[#ffb7c5] bg-white';
+    tooltip.appendChild(arrow);
+
+    const badge = document.createElement('div');
+    badge.className =
+      'flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-[#ffb7c5] bg-white shadow-md ring-2 ring-white transition-transform duration-150 group-hover:scale-110';
     const img = document.createElement('img');
     img.src = driverIconUrl;
-    img.alt = 'PinkPath Auto Driver';
+    img.alt = meta?.name || 'PinkPath Auto Driver';
     img.className = 'h-full w-full scale-[1.18] object-cover';
-    wrapper.appendChild(img);
+    badge.appendChild(img);
+
+    wrapper.appendChild(tooltip);
+    wrapper.appendChild(badge);
     return wrapper;
   }
 
@@ -452,19 +490,50 @@ export function RideMap({
     const createdMarkers = [];
     const bounds = new maps.LatLngBounds();
 
+    // Group nearly identical coordinates so stacked drivers remain individually visible & hoverable
+    const coordCounts = new Map();
     for (const d of validDrivers) {
-      const pos = { lat: Number(d.lat), lng: Number(d.lng) };
-      const titleParts = [d.fullName || 'Pink Auto Driver'];
-      if (d.vehicle?.registrationNumber) titleParts.push(d.vehicle.registrationNumber);
-      if (d.distanceKm !== null && d.distanceKm !== undefined) {
-        titleParts.push(`${d.distanceKm} km away`);
+      const key = `${Number(d.lat).toFixed(4)},${Number(d.lng).toFixed(4)}`;
+      coordCounts.set(key, (coordCounts.get(key) || 0) + 1);
+    }
+    const coordSeen = new Map();
+
+    for (const d of validDrivers) {
+      const baseLat = Number(d.lat);
+      const baseLng = Number(d.lng);
+      const key = `${baseLat.toFixed(4)},${baseLng.toFixed(4)}`;
+      const totalAtSpot = coordCounts.get(key) || 1;
+      const idxAtSpot = coordSeen.get(key) || 0;
+      coordSeen.set(key, idxAtSpot + 1);
+
+      let displayLat = baseLat;
+      let displayLng = baseLng;
+      if (totalAtSpot > 1) {
+        const angle = (2 * Math.PI * idxAtSpot) / totalAtSpot;
+        const radius = 0.00045;
+        displayLat = baseLat + Math.sin(angle) * radius;
+        displayLng = baseLng + Math.cos(angle) * radius;
       }
+
+      const pos = { lat: displayLat, lng: displayLng };
+      const pinContent = createPinElement('A', 'driver', {
+        name: d.fullName || 'PinkPath Driver',
+        role: d.role || 'Driver · Pink Auto',
+        vehicleReg: d.vehicle?.registrationNumber || '',
+        distanceKm: d.distanceKm,
+      });
 
       const marker = new AdvancedMarkerElement({
         map,
         position: pos,
-        content: createPinElement('A', 'driver'),
-        title: titleParts.join(' · '),
+        content: pinContent,
+        zIndex: 10 + idxAtSpot,
+      });
+      pinContent.addEventListener('mouseenter', () => {
+        marker.zIndex = 999;
+      });
+      pinContent.addEventListener('mouseleave', () => {
+        marker.zIndex = 10 + idxAtSpot;
       });
       createdMarkers.push(marker);
       bounds.extend(pos);
@@ -550,7 +619,7 @@ export function RideMap({
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {onSwap && (
                 <button
                   type="button"

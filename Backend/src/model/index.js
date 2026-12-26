@@ -5,6 +5,8 @@ import { drivers, vehicles } from './driver.model.js';
 import { admins, adminAuditLogs } from './admin.model.js';
 import { rides, rideStatusHistory, sosAlerts } from './ride.model.js';
 import { fareSettings, festivalOffers } from './pricing.model.js';
+import { driverSettlements } from './settlement.model.js';
+import { rideInvoices } from './invoice.model.js';
 
 export const usersRelations = relations(users, ({ one, many }) => ({
   passengerProfile: one(passengers, {
@@ -60,6 +62,7 @@ export const driversRelations = relations(drivers, ({ one, many }) => ({
   }),
   vehicles: many(vehicles),
   rides: many(rides),
+  settlements: many(driverSettlements),
 }));
 
 export const vehiclesRelations = relations(vehicles, ({ one, many }) => ({
@@ -134,6 +137,36 @@ export const sosAlertsRelations = relations(sosAlerts, ({ one }) => ({
   }),
 }));
 
+export const driverSettlementsRelations = relations(driverSettlements, ({ one }) => ({
+  driver: one(drivers, {
+    fields: [driverSettlements.driverId],
+    references: [drivers.id],
+  }),
+  settledByUser: one(users, {
+    fields: [driverSettlements.settledBy],
+    references: [users.id],
+  }),
+}));
+
+export const rideInvoicesRelations = relations(rideInvoices, ({ one }) => ({
+  ride: one(rides, {
+    fields: [rideInvoices.rideId],
+    references: [rides.id],
+  }),
+  passenger: one(passengers, {
+    fields: [rideInvoices.passengerId],
+    references: [passengers.id],
+  }),
+  driver: one(drivers, {
+    fields: [rideInvoices.driverId],
+    references: [drivers.id],
+  }),
+  vehicle: one(vehicles, {
+    fields: [rideInvoices.vehicleId],
+    references: [vehicles.id],
+  }),
+}));
+
 export {
   users,
   faceVerifications,
@@ -147,4 +180,6 @@ export {
   sosAlerts,
   fareSettings,
   festivalOffers,
+  driverSettlements,
+  rideInvoices,
 };

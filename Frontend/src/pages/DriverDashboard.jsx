@@ -8,7 +8,6 @@ import {
   MapPin,
   Plus,
   Power,
-  RefreshCw,
   ScanFace,
   ShieldCheck,
   Upload,
@@ -21,12 +20,13 @@ import { Modal } from '../components/Modal.jsx';
 import { RideMap } from '../components/RideMap.jsx';
 import { PinkInput } from '../components/PinkInput.jsx';
 import { PinkDatePicker } from '../components/PinkDatePicker.jsx';
+import { DriverSettlementsPanel } from '../components/DriverSettlementsPanel.jsx';
 import { parseInteger } from '../lib/parsers.js';
 import driverIconUrl from '../assets/pinkpath-driver-icon.jpg';
 import { apiRequest, formatApiError } from '../lib/api.js';
 import { cn, formatCurrency, formatDateTime, formatRiderSummary } from '../lib/utils.js';
 
-const VALID_DRIVER_TABS = new Set(['available', 'my-rides', 'vehicles', 'profile']);
+const VALID_DRIVER_TABS = new Set(['available', 'my-rides', 'vehicles', 'settlements', 'profile']);
 
 export function DriverDashboard() {
   const { refreshMe } = useAuth();
@@ -127,7 +127,14 @@ export function DriverDashboard() {
   }, [refreshAll]);
 
   useRealtimeEvent(
-    ['ride:created', 'ride:updated', 'driver:updated', 'vehicle:updated', 'face:updated'],
+    [
+      'ride:created',
+      'ride:updated',
+      'driver:updated',
+      'vehicle:updated',
+      'face:updated',
+      'settlement:updated',
+    ],
     () => {
       refreshAll({ silent: true });
       refreshMe();
@@ -140,9 +147,9 @@ export function DriverDashboard() {
       return undefined;
     }
 
-    const pushLocation = (pos) => {
+    const pushLocation = (pos, force = false) => {
       const now = Date.now();
-      if (now - lastSentLocRef.current < 4000) return;
+      if (!force && now - lastSentLocRef.current < 4000) return;
       lastSentLocRef.current = now;
 
       const lat = Number(pos.coords.latitude.toFixed(6));
@@ -155,8 +162,15 @@ export function DriverDashboard() {
       }).catch(() => {});
     };
 
+    // Push immediate initial GPS fix as soon as driver is online
+    navigator.geolocation.getCurrentPosition(
+      (pos) => pushLocation(pos, true),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 }
+    );
+
     const watchId = navigator.geolocation.watchPosition(
-      pushLocation,
+      (pos) => pushLocation(pos, false),
       () => {
         setGpsTracking(false);
       },
@@ -304,7 +318,7 @@ export function DriverDashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-20 pt-5 sm:px-6">
+    <div className="w-full px-4 pb-20 pt-5 sm:px-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -330,15 +344,6 @@ export function DriverDashboard() {
           )}
           <button
             type="button"
-            onClick={() => refreshAll()}
-            className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </button>
-
-          <button
-            type="button"
             onClick={handleToggleOnline}
             disabled={!readiness.canGoOnline || togglingOnline}
             className={cn(
@@ -359,10 +364,10 @@ export function DriverDashboard() {
       </div>
 
       {/* 3-Step Readiness Checklist */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-3">
         <div
           className={cn(
-            'flex items-center justify-between rounded-2xl p-4 ring-1',
+            'flex items-center justify-between rounded-sm p-4 ring-1',
             readiness.faceVerified
               ? 'bg-emerald-50/60 ring-emerald-200'
               : 'bg-amber-50/60 ring-amber-200'
@@ -382,7 +387,7 @@ export function DriverDashboard() {
           ) : (
             <Link
               to="/verify-face"
-              className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
+              className="rounded-sm bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
             >
               Verify
             </Link>
@@ -391,7 +396,7 @@ export function DriverDashboard() {
 
         <div
           className={cn(
-            'flex items-center justify-between rounded-2xl p-4 ring-1',
+            'flex items-center justify-between rounded-sm p-4 ring-1',
             readiness.driverApproved
               ? 'bg-emerald-50/60 ring-emerald-200'
               : 'bg-amber-50/60 ring-amber-200'
@@ -411,7 +416,7 @@ export function DriverDashboard() {
 
         <div
           className={cn(
-            'flex items-center justify-between rounded-2xl p-4 ring-1',
+            'flex items-center justify-between rounded-sm p-4 ring-1',
             readiness.hasApprovedRc
               ? 'bg-emerald-50/60 ring-emerald-200'
               : 'bg-amber-50/60 ring-amber-200'
@@ -433,10 +438,10 @@ export function DriverDashboard() {
       {/* Tab Content */}
       <div className="mt-6">
         {activeTab === 'available' && (
-          <div className="rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+          <div className="rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
             <h2 className="text-lg font-bold text-slate-900">Available Ride Requests</h2>
             {!readiness.canGoOnline ? (
-              <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-200">
+              <p className="mt-4 rounded-sm bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-200">
                 Complete face authentication, driver license approval, and vehicle RC verification
                 to view and accept rides.
               </p>
@@ -449,14 +454,14 @@ export function DriverDashboard() {
                 {availableRides.map((ride) => (
                   <div
                     key={ride.id}
-                    className="rounded-2xl border border-slate-200 p-4 transition hover:border-rose-300"
+                    className="rounded-sm border border-slate-200 p-4 transition hover:border-rose-300"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="font-mono text-xs font-bold text-slate-600">
                           {ride.rideCode}
                         </span>
-                        <span className="ml-2 rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700">
+                        <span className="ml-2 rounded-sm bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700">
                           {ride.vehicleType}
                         </span>
                       </div>
@@ -500,7 +505,7 @@ export function DriverDashboard() {
         )}
 
         {activeTab === 'my-rides' && (
-          <div className="rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+          <div className="rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
             <h2 className="text-lg font-bold text-slate-900">Assigned & Past Rides</h2>
             {myRides.length === 0 ? (
               <p className="py-12 text-center text-sm text-slate-500">
@@ -511,7 +516,7 @@ export function DriverDashboard() {
                 {myRides.map((ride) => (
                   <div
                     key={ride.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 p-4"
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-slate-200 p-4"
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -534,7 +539,7 @@ export function DriverDashboard() {
                       </span>
                       <Link
                         to={`/rides/${ride.id}`}
-                        className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+                        className="rounded-sm bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700"
                       >
                         Manage Ride
                       </Link>
@@ -547,7 +552,7 @@ export function DriverDashboard() {
         )}
 
         {activeTab === 'vehicles' && (
-          <div className="rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+          <div className="rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Registered Pink Autos & RC</h2>
@@ -558,7 +563,7 @@ export function DriverDashboard() {
               <button
                 type="button"
                 onClick={() => setVehicleModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#ffb7c5] px-4 py-2 text-xs font-bold text-slate-900 shadow-sm hover:bg-[#ffa0b3]"
+                className="inline-flex items-center gap-1.5 rounded-sm bg-[#ffb7c5] px-4 py-2 text-xs font-bold text-slate-900 shadow-sm hover:bg-[#ffa0b3]"
               >
                 <Plus className="h-4 w-4" />
                 Add Vehicle & RC
@@ -578,7 +583,7 @@ export function DriverDashboard() {
                 {vehicles.map((v) => (
                   <div
                     key={v.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4"
+                    className="rounded-sm border border-slate-200 bg-slate-50/50 p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -586,11 +591,11 @@ export function DriverDashboard() {
                           <span className="font-mono text-sm font-bold text-slate-900">
                             {v.registrationNumber}
                           </span>
-                          <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 ring-1 ring-slate-200">
+                          <span className="rounded-sm bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 ring-1 ring-slate-200">
                             {v.vehicleType}
                           </span>
                           {v.isPrimary && (
-                            <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                            <span className="rounded-sm bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
                               Primary
                             </span>
                           )}
@@ -614,7 +619,7 @@ export function DriverDashboard() {
                         </p>
                       )}
                       {v.rejectionReason && (
-                        <p className="rounded-lg bg-rose-50 px-2.5 py-1.5 font-medium text-rose-700 ring-1 ring-rose-200">
+                        <p className="rounded-sm bg-rose-50 px-2.5 py-1.5 font-medium text-rose-700 ring-1 ring-rose-200">
                           Rejected: {v.rejectionReason}
                         </p>
                       )}
@@ -634,7 +639,7 @@ export function DriverDashboard() {
         )}
 
         {activeTab === 'profile' && (
-          <div className="max-w-xl rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+          <div className="max-w-xl rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Driving License Details</h2>
@@ -646,7 +651,7 @@ export function DriverDashboard() {
             </div>
 
             {driver?.rejectionReason && (
-              <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
+              <p className="mt-3 rounded-sm bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
                 Rejection Reason: {driver.rejectionReason}
               </p>
             )}
@@ -661,7 +666,7 @@ export function DriverDashboard() {
                   value={licenseNumber}
                   onChange={(e) => setLicenseNumber(e.target.value)}
                   placeholder="e.g. TN01 20220012345"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                  className="w-full rounded-sm border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
                 />
               </div>
 
@@ -675,7 +680,7 @@ export function DriverDashboard() {
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Driving License Document (JPG, PNG, WEBP, PDF)
                 </label>
-                <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 transition hover:border-rose-300 hover:bg-rose-50/40">
+                <label className="flex cursor-pointer items-center gap-3 rounded-sm border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 transition hover:border-rose-300 hover:bg-rose-50/40">
                   <Upload className="h-4 w-4 text-rose-600" />
                   <span>{licenseFile ? licenseFile.name : 'Choose license scan or PDF'}</span>
                   <input
@@ -698,7 +703,7 @@ export function DriverDashboard() {
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#ffb7c5] px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-[#ffa0b3] disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-sm bg-[#ffb7c5] px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-[#ffa0b3] disabled:opacity-60"
               >
                 {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
                 Save & Submit for Verification
@@ -706,6 +711,8 @@ export function DriverDashboard() {
             </form>
           </div>
         )}
+
+        {activeTab === 'settlements' && <DriverSettlementsPanel />}
       </div>
 
       {/* Route Preview Modal (Shortest: Driver -> Pickup, then Pickup -> Drop) */}
@@ -785,7 +792,7 @@ export function DriverDashboard() {
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 Service Type
               </label>
-              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">
+              <div className="flex items-center gap-2 rounded-sm border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">
                 <Car className="h-4 w-4" />
                 Pink Auto (Only)
               </div>
@@ -800,7 +807,7 @@ export function DriverDashboard() {
                 value={vForm.registrationNumber}
                 onChange={(e) => setVForm({ ...vForm, registrationNumber: e.target.value })}
                 placeholder="TN01AB1234"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase outline-none focus:border-rose-400"
+                className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm uppercase outline-none focus:border-rose-400"
               />
             </div>
             <div>
@@ -811,7 +818,7 @@ export function DriverDashboard() {
                 value={vForm.make}
                 onChange={(e) => setVForm({ ...vForm, make: e.target.value })}
                 placeholder="Bajaj"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
+                className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
               />
             </div>
             <div>
@@ -822,7 +829,7 @@ export function DriverDashboard() {
                 value={vForm.model}
                 onChange={(e) => setVForm({ ...vForm, model: e.target.value })}
                 placeholder="RE Compact"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
+                className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
               />
             </div>
             <PinkInput
@@ -842,7 +849,7 @@ export function DriverDashboard() {
                 value={vForm.color}
                 onChange={(e) => setVForm({ ...vForm, color: e.target.value })}
                 placeholder="Pink"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
+                className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
               />
             </div>
             <div>
@@ -853,7 +860,7 @@ export function DriverDashboard() {
                 value={vForm.rcNumber}
                 onChange={(e) => setVForm({ ...vForm, rcNumber: e.target.value })}
                 placeholder="RC99887766"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase outline-none focus:border-rose-400"
+                className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm uppercase outline-none focus:border-rose-400"
               />
             </div>
             <PinkDatePicker
@@ -870,7 +877,7 @@ export function DriverDashboard() {
                 value={vForm.insuranceNumber}
                 onChange={(e) => setVForm({ ...vForm, insuranceNumber: e.target.value })}
                 placeholder="Optional"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
+                className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
               />
             </div>
             <PinkDatePicker
@@ -881,7 +888,7 @@ export function DriverDashboard() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-rose-300 bg-rose-50/40 p-4 text-center text-xs font-medium text-slate-700 hover:bg-rose-50">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-sm border border-dashed border-rose-300 bg-rose-50/40 p-4 text-center text-xs font-medium text-slate-700 hover:bg-rose-50">
               <Upload className="mb-1 h-5 w-5 text-rose-600" />
               <span className="font-bold">RC Document * (Image/PDF)</span>
               <span className="mt-0.5 text-[11px] text-slate-500">
@@ -895,7 +902,7 @@ export function DriverDashboard() {
               />
             </label>
 
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs font-medium text-slate-700 hover:bg-slate-100">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-sm border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs font-medium text-slate-700 hover:bg-slate-100">
               <Upload className="mb-1 h-5 w-5 text-slate-500" />
               <span className="font-bold">Vehicle Photo (Optional)</span>
               <span className="mt-0.5 text-[11px] text-slate-500">
@@ -914,14 +921,14 @@ export function DriverDashboard() {
             <button
               type="button"
               onClick={() => setVehicleModalOpen(false)}
-              className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+              className="rounded-sm bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={savingVehicle}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#ffb7c5] px-5 py-2 text-xs font-bold text-slate-900 hover:bg-[#ffa0b3] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[#ffb7c5] px-5 py-2 text-xs font-bold text-slate-900 hover:bg-[#ffa0b3] disabled:opacity-60"
             >
               {savingVehicle && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Upload Vehicle & RC

@@ -10,6 +10,7 @@ import fileRoutes from './routes/file.routes.js';
 import sosRoutes from './routes/sos.routes.js';
 import pricingRoutes from './routes/pricing.routes.js';
 import eventsRoutes from './routes/events.routes.js';
+import invoiceRoutes from './routes/invoice.routes.js';
 import { notFoundHandler, errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
@@ -50,6 +51,7 @@ app.use('/api/v1/files', fileRoutes);
 app.use('/api/v1/sos', sosRoutes);
 app.use('/api/v1/pricing', pricingRoutes);
 app.use('/api/v1/events', eventsRoutes);
+app.use('/api/v1/invoices', invoiceRoutes);
 
 // 404 & global error handling
 app.use(notFoundHandler);

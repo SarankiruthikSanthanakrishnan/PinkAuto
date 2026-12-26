@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import { db, closeDbConnection } from '../config/db.js';
+import { BACKEND_ROOT } from '../config/env.js';
 import { users, passengers, drivers, vehicles, admins } from '../model/index.js';
 
 const TEMP_PASSENGER = {
@@ -93,7 +96,36 @@ async function seedTempPassenger() {
   console.log(`Ready temp passenger: ${TEMP_PASSENGER.email} (userId: ${userId})`);
 }
 
+function ensureTempDriverRcFile() {
+  const fullPath = path.resolve(BACKEND_ROOT, TEMP_DRIVER.vehicle.rcDocumentPath);
+  if (!fs.existsSync(fullPath)) {
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    fs.writeFileSync(
+      fullPath,
+      [
+        'PINKPATH - SAMPLE VEHICLE REGISTRATION CERTIFICATE (RC)',
+        '========================================================',
+        'This is a seeded sample RC document for the temporary driver account.',
+        '',
+        'Vehicle Type      : Auto-Rickshaw (Pink Auto)',
+        `Registration No   : ${TEMP_DRIVER.vehicle.registrationNumber}`,
+        `Make / Model      : ${TEMP_DRIVER.vehicle.make} ${TEMP_DRIVER.vehicle.model} (${TEMP_DRIVER.vehicle.year})`,
+        `Color             : ${TEMP_DRIVER.vehicle.color}`,
+        `RC Number         : ${TEMP_DRIVER.vehicle.rcNumber}`,
+        `RC Expiry Date    : ${TEMP_DRIVER.vehicle.rcExpiry}`,
+        `Owner / Driver    : ${TEMP_DRIVER.fullName}`,
+        `Email             : ${TEMP_DRIVER.email}`,
+        `Phone             : ${TEMP_DRIVER.phone}`,
+        'Verification      : Approved (Seeded Temp Account)',
+        '',
+      ].join('\n'),
+      'utf8'
+    );
+  }
+}
+
 async function seedTempDriver() {
+  ensureTempDriverRcFile();
   const userId = await upsertBaseUser({ ...TEMP_DRIVER, userType: 'driver' });
   const [existingDriver] = await db
     .select({ id: drivers.id })

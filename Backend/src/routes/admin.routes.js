@@ -47,6 +47,16 @@ import {
   adminUpdateOffer,
   adminDeleteOffer,
 } from '../controller/pricing.controller.js';
+import {
+  adminListSettlements,
+  adminCreateSettlement,
+  adminUpdateSettlement,
+} from '../controller/settlement.controller.js';
+import {
+  settlementDateQuerySchema,
+  createSettlementSchema,
+  updateSettlementSchema,
+} from '../validators/settlement.validator.js';
 
 const router = Router();
 
@@ -115,6 +125,23 @@ router.put(
   adminUpdateOffer
 );
 router.delete('/offers/:id', validate({ params: idParamSchema }), adminDeleteOffer);
+
+// Daily driver settlements & commissions
+router.get(
+  '/settlements',
+  validate({ query: settlementDateQuerySchema }),
+  adminListSettlements
+);
+router.post(
+  '/settlements',
+  validate({ body: createSettlementSchema }),
+  adminCreateSettlement
+);
+router.patch(
+  '/settlements/:id',
+  validate({ params: idParamSchema, body: updateSettlementSchema }),
+  adminUpdateSettlement
+);
 
 // Audit logs & Admin creation
 router.get('/audit-logs', validate({ query: paginationQuerySchema }), listAuditLogs);

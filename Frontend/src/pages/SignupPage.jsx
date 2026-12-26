@@ -80,7 +80,7 @@ export function SignupPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <div className="rounded-3xl bg-white p-6 shadow-xl shadow-rose-100/60 ring-1 ring-slate-200 sm:p-8">
+      <div className="rounded-sm bg-white p-6 shadow-xl shadow-rose-100/60 ring-1 ring-slate-200 sm:p-8">
         <div className="text-center">
           <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
             <ShieldCheck className="h-3.5 w-3.5" />
@@ -100,7 +100,7 @@ export function SignupPage() {
             type="button"
             onClick={() => setUserType('passenger')}
             className={cn(
-              'flex items-center gap-3 rounded-2xl border p-4 text-left transition',
+              'flex items-center gap-3 rounded-sm border p-4 text-left transition',
               userType === 'passenger'
                 ? 'border-rose-500 bg-rose-50/70 ring-2 ring-rose-200'
                 : 'border-slate-200 hover:border-rose-200 hover:bg-slate-50'
@@ -108,7 +108,7 @@ export function SignupPage() {
           >
             <div
               className={cn(
-                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-sm',
                 userType === 'passenger' ? 'bg-[#ffb7c5] text-slate-900' : 'bg-slate-100 text-slate-600'
               )}
             >
@@ -124,7 +124,7 @@ export function SignupPage() {
             type="button"
             onClick={() => setUserType('driver')}
             className={cn(
-              'flex items-center gap-3 rounded-2xl border p-4 text-left transition',
+              'flex items-center gap-3 rounded-sm border p-4 text-left transition',
               userType === 'driver'
                 ? 'border-rose-500 bg-rose-50/70 ring-2 ring-rose-200'
                 : 'border-slate-200 hover:border-rose-200 hover:bg-slate-50'
@@ -132,7 +132,7 @@ export function SignupPage() {
           >
             <div
               className={cn(
-                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-sm',
                 userType === 'driver' ? 'bg-[#ffb7c5] text-slate-900' : 'bg-slate-100 text-slate-600'
               )}
             >
@@ -146,7 +146,7 @@ export function SignupPage() {
         </div>
 
         {error && (
-          <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
+          <div className="mt-5 flex items-start gap-2.5 rounded-sm bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -166,7 +166,7 @@ export function SignupPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g. Priya Sharma"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
+                className="w-full rounded-sm border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
               />
             </div>
 
@@ -178,7 +178,7 @@ export function SignupPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="priya@example.com"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
+                className="w-full rounded-sm border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
               />
             </div>
 
@@ -193,7 +193,7 @@ export function SignupPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="9876543210"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
+                className="w-full rounded-sm border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
               />
             </div>
 
@@ -208,7 +208,7 @@ export function SignupPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Create strong password"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
+                className="w-full rounded-sm border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
               />
             </div>
 
@@ -217,7 +217,7 @@ export function SignupPage() {
               <select
                 value={gender}
                 onChange={(e) => setGender(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
+                className="w-full rounded-sm border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-400 focus:bg-white focus:ring-3 focus:ring-rose-100"
               >
                 <option value="female">Female (Allowed)</option>
                 <option value="male">Male (Not allowed)</option>
@@ -228,7 +228,7 @@ export function SignupPage() {
 
           {/* Role-specific optional details */}
           {userType === 'passenger' ? (
-            <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+            <div className="rounded-sm bg-slate-50 p-4 ring-1 ring-slate-200">
               <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
                 Safety Details (Optional)
               </p>
@@ -238,26 +238,26 @@ export function SignupPage() {
                   value={emergencyContactName}
                   onChange={(e) => setEmergencyContactName(e.target.value)}
                   placeholder="Emergency contact name"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                  className="w-full rounded-sm border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
                 />
                 <input
                   type="tel"
                   value={emergencyContactPhone}
                   onChange={(e) => setEmergencyContactPhone(e.target.value)}
                   placeholder="Emergency contact phone"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                  className="w-full rounded-sm border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
                 />
                 <input
                   type="text"
                   value={preferredPickupAddress}
                   onChange={(e) => setPreferredPickupAddress(e.target.value)}
                   placeholder="Preferred pickup address"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100 sm:col-span-2"
+                  className="w-full rounded-sm border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100 sm:col-span-2"
                 />
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+            <div className="rounded-sm bg-slate-50 p-4 ring-1 ring-slate-200">
               <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
                 Driver License (Optional now — can upload RC after signup)
               </p>
@@ -267,7 +267,7 @@ export function SignupPage() {
                   value={licenseNumber}
                   onChange={(e) => setLicenseNumber(e.target.value)}
                   placeholder="License number (e.g. TN01 20220012345)"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                  className="w-full rounded-sm border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
                 />
                 <PinkDatePicker
                   label="License Expiry"
@@ -289,7 +289,7 @@ export function SignupPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#ffb7c5] px-5 py-3.5 text-sm font-semibold text-slate-900 shadow-sm shadow-rose-200 transition hover:bg-[#ffa0b3] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-sm bg-[#ffb7c5] px-5 py-3.5 text-sm font-semibold text-slate-900 shadow-sm shadow-rose-200 transition hover:bg-[#ffa0b3] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             {submitting

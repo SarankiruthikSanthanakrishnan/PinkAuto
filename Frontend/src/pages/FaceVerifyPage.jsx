@@ -5,6 +5,7 @@ import { FaceCapture } from '../components/FaceCapture.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { AuthFileButton } from '../components/AuthFilePreview.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useRealtimeEvent } from '../context/RealtimeContext.jsx';
 import { apiRequest, formatApiError } from '../lib/api.js';
 import { formatDateTime, getRoleHomePath } from '../lib/utils.js';
 
@@ -14,6 +15,10 @@ export function FaceVerifyPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useRealtimeEvent('face:updated', () => {
+    refreshMe();
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -45,7 +50,7 @@ export function FaceVerifyPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+    <div className="w-full px-4 py-8 sm:px-6">
       <Link
         to={getRoleHomePath(user?.userType)}
         className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700"
@@ -54,10 +59,10 @@ export function FaceVerifyPage() {
         Back to dashboard
       </Link>
 
-      <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
+      <div className="rounded-sm bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+            <div className="flex h-12 w-12 items-center justify-center rounded-sm bg-rose-50 text-rose-600">
               <ScanFace className="h-6 w-6" />
             </div>
             <div>
@@ -71,7 +76,7 @@ export function FaceVerifyPage() {
         </div>
 
         {latestFaceVerification && (
-          <div className="mt-6 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+          <div className="mt-6 rounded-sm bg-slate-50 p-4 ring-1 ring-slate-200">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -96,14 +101,14 @@ export function FaceVerifyPage() {
         )}
 
         {success && (
-          <div className="mt-5 flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
+          <div className="mt-5 flex items-start gap-2 rounded-sm bg-emerald-50 p-3 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{success}</span>
           </div>
         )}
 
         {error && (
-          <div className="mt-5 flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
+          <div className="mt-5 flex items-start gap-2 rounded-sm bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -114,7 +119,7 @@ export function FaceVerifyPage() {
           <button
             type="submit"
             disabled={submitting || !faceFile}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#ffb7c5] px-5 py-3 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-[#ffa0b3] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-sm bg-[#ffb7c5] px-5 py-3 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-[#ffa0b3] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             {submitting ? 'Submitting...' : 'Submit New Face Verification Photo'}

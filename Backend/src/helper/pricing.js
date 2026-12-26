@@ -32,7 +32,12 @@ export async function getActiveFareConfig(executor = db) {
   };
 }
 
-export function computeAutoFare(distanceKm, coPassengerCount = 0, fareConfig = null) {
+export function computeDetailedFareBreakdown(
+  distanceKm,
+  coPassengerCount = 0,
+  fareConfig = null,
+  discountAmount = 0
+) {
   const cfg = fareConfig || {
     baseFare: env.fares.auto.base,
     perKmFare: env.fares.auto.perKm,
@@ -40,10 +45,41 @@ export function computeAutoFare(distanceKm, coPassengerCount = 0, fareConfig = n
     coPassengerFee: 0,
   };
 
-  const basePlusDistance = cfg.baseFare + Number(distanceKm || 0) * cfg.perKmFare;
-  const coFee = Math.max(0, Number(coPassengerCount) || 0) * Number(cfg.coPassengerFee || 0);
-  const total = Math.max(cfg.minFare, basePlusDistance) + coFee;
-  return Number(total.toFixed(2));
+  const dist = Math.max(0, Number(distanceKm || 0));
+  const coCount = Math.max(0, Number(coPassengerCount || 0));
+  const baseFare = Number(Number(cfg.baseFare || 0).toFixed(2));
+  const perKmFare = Number(Number(cfg.perKmFare || 0).toFixed(2));
+  const minFare = Number(Number(cfg.minFare || 0).toFixed(2));
+  const coPassengerFeeRate = Number(Number(cfg.coPassengerFee || 0).toFixed(2));
+
+  const distanceFare = Number((dist * perKmFare).toFixed(2));
+  const basePlusDistance = Number((baseFare + distanceFare).toFixed(2));
+  const minFareApplied = basePlusDistance < minFare;
+  const effectiveRideBase = minFareApplied ? minFare : basePlusDistance;
+  const coPassengerFeeTotal = Number((coCount * coPassengerFeeRate).toFixed(2));
+  const subtotalFare = Number((effectiveRideBase + coPassengerFeeTotal).toFixed(2));
+
+  const safeDiscount = Number(Math.min(subtotalFare, Math.max(0, Number(discountAmount || 0))).toFixed(2));
+  const totalAmount = Number(Math.max(0, subtotalFare - safeDiscount).toFixed(2));
+
+  return {
+    distanceKm: Number(dist.toFixed(2)),
+    coPassengerCount: coCount,
+    baseFare,
+    perKmFare,
+    distanceFare,
+    minFare,
+    minFareApplied,
+    coPassengerFeeRate,
+    coPassengerFeeTotal,
+    subtotalFare,
+    discountAmount: safeDiscount,
+    totalAmount,
+  };
+}
+
+export function computeAutoFare(distanceKm, coPassengerCount = 0, fareConfig = null) {
+  return computeDetailedFareBreakdown(distanceKm, coPassengerCount, fareConfig, 0).totalAmount;
 }
 
 export function evaluateOfferDiscount(offer, rideFare, now = new Date()) {

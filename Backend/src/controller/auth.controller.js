@@ -116,12 +116,6 @@ export const signup = asyncHandler(async (req, res) => {
     mockHint: readMockHintFromHeaders(req),
   });
 
-  emitRealtimeEvent(
-    'face:updated',
-    { userId: req.user.id, status: result.user.faceVerificationStatus },
-    { userIds: [req.user.id] }
-  );
-
   if (faceResult.status === 'rejected') {
     removeUploadedFile(req.file.path);
     throw new AppError(

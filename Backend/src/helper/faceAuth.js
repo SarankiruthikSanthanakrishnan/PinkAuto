@@ -1,7 +1,17 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+import sharp from 'sharp';
 import { env } from '../config/env.js';
 import { AppError } from './appError.js';
+
+const require = createRequire(import.meta.url);
+const MODEL_DIR = path.join(path.dirname(require.resolve('@vladmandic/face-api/package.json')), 'model');
+const WASM_DIST_DIR = `${path.join(
+  path.dirname(require.resolve('@tensorflow/tfjs-backend-wasm/package.json')),
+  'dist'
+)}${path.sep}`;
+
+let faceApiPromise = null;
 
 function normalizeGender(value) {
   if (!value || typeof value !== 'string') return null;
@@ -11,11 +21,41 @@ function normalizeGender(value) {
   return lower;
 }
 
-function getMimeType(filePath) {
-  const ext = path.extname(filePath).toLowerCase();
-  if (ext === '.png') return 'image/png';
-  if (ext === '.webp') return 'image/webp';
-  return 'image/jpeg';
+async function loadLocalFaceApi() {
+  if (faceApiPromise) {
+    return faceApiPromise;
+  }
+
+  faceApiPromise = (async () => {
+    // Load the Node.js WASM build of @vladmandic/face-api (no native C++ build or external API key needed).
+    const wasmBackend = require('@tensorflow/tfjs-backend-wasm');
+    if (typeof wasmBackend.setWasmPaths === 'function') {
+      wasmBackend.setWasmPaths(WASM_DIST_DIR);
+    }
+
+    const faceapi = require('@vladmandic/face-api/dist/face-api.node-wasm.js');
+    const tf = faceapi.tf;
+
+    await tf.setBackend('wasm');
+    await tf.ready();
+
+    await Promise.all([
+      faceapi.nets.ssdMobilenetv1.loadFromDisk(MODEL_DIR),
+      faceapi.nets.faceLandmark68Net.loadFromDisk(MODEL_DIR),
+      faceapi.nets.ageGenderNet.loadFromDisk(MODEL_DIR),
+    ]);
+
+    return faceapi;
+  })().catch((err) => {
+    faceApiPromise = null;
+    throw new AppError(
+      `Failed to initialize local face detection models: ${err.message}`,
+      500,
+      'FACE_MODEL_INIT_ERROR'
+    );
+  });
+
+  return faceApiPromise;
 }
 
 function evaluateDetection({
@@ -26,7 +66,8 @@ function evaluateDetection({
   confidenceScore,
   rawResponse,
 }) {
-  const threshold = env.faceAuth.confidenceThreshold;
+  const approvalThreshold = env.faceAuth.confidenceThreshold;
+  const maleRejectThreshold = env.faceAuth.maleRejectThreshold;
   const normalizedGender = normalizeGender(detectedGender);
 
   if (!faceDetected) {
@@ -38,7 +79,8 @@ function evaluateDetection({
       multipleFaces: false,
       detectedGender: null,
       confidenceScore: null,
-      rejectionReason: 'No clear face detected in the image. Please upload a clear front-facing photo.',
+      rejectionReason:
+        'No clear face detected in the image. Please upload a clear front-facing photo.',
       rawResponse,
     };
   }
@@ -52,177 +94,226 @@ function evaluateDetection({
       multipleFaces: true,
       detectedGender: normalizedGender,
       confidenceScore,
-      rejectionReason: 'Multiple faces detected. Only a single person is allowed in the verification photo.',
+      rejectionReason:
+        'Multiple faces detected. Only a single person is allowed in the verification photo.',
       rawResponse,
     };
   }
 
-  if (normalizedGender !== 'female') {
+  if (normalizedGender === 'female') {
+    if (typeof confidenceScore === 'number' && confidenceScore < approvalThreshold) {
+      return {
+        verified: false,
+        status: 'pending',
+        provider,
+        faceDetected: true,
+        multipleFaces: false,
+        detectedGender: 'female',
+        confidenceScore,
+        rejectionReason: `Confidence (${confidenceScore}%) is below auto-approval threshold (${approvalThreshold}%). Sent for manual admin review.`,
+        rawResponse,
+      };
+    }
+
+    return {
+      verified: true,
+      status: 'approved',
+      provider,
+      faceDetected: true,
+      multipleFaces: false,
+      detectedGender: 'female',
+      confidenceScore,
+      rejectionReason: null,
+      rawResponse,
+    };
+  }
+
+  if (normalizedGender === 'male') {
+    if (typeof confidenceScore === 'number' && confidenceScore < maleRejectThreshold) {
+      return {
+        verified: false,
+        status: 'pending',
+        provider,
+        faceDetected: true,
+        multipleFaces: false,
+        detectedGender: 'male',
+        confidenceScore,
+        rejectionReason: `Low-confidence gender result (male ${confidenceScore}% < ${maleRejectThreshold}% reject threshold). Sent for manual admin review.`,
+        rawResponse,
+      };
+    }
+
     return {
       verified: false,
       status: 'rejected',
       provider,
       faceDetected: true,
       multipleFaces: false,
-      detectedGender: normalizedGender || 'unknown',
+      detectedGender: 'male',
       confidenceScore,
       rejectionReason: 'Face authentication failed: only female users are allowed on PinkPath.',
       rawResponse,
     };
   }
 
-  if (typeof confidenceScore === 'number' && confidenceScore < threshold) {
-    return {
-      verified: false,
-      status: 'pending',
-      provider,
-      faceDetected: true,
-      multipleFaces: false,
-      detectedGender: 'female',
-      confidenceScore,
-      rejectionReason: `Confidence (${confidenceScore}%) is below threshold (${threshold}%). Sent for manual admin review.`,
-      rawResponse,
-    };
-  }
-
   return {
-    verified: true,
-    status: 'approved',
+    verified: false,
+    status: 'pending',
     provider,
     faceDetected: true,
     multipleFaces: false,
-    detectedGender: 'female',
+    detectedGender: normalizedGender || 'unknown',
     confidenceScore,
-    rejectionReason: null,
+    rejectionReason: 'Gender detection was inconclusive. Sent for manual admin review.',
     rawResponse,
   };
 }
 
-async function verifyWithFacePP(filePath) {
-  if (!env.faceAuth.faceppApiKey || !env.faceAuth.faceppApiSecret) {
-    throw new AppError(
-      'Face++ provider is selected but FACEPP_API_KEY / FACEPP_API_SECRET are missing in config.env',
-      503,
-      'FACE_PROVIDER_NOT_CONFIGURED'
-    );
+function getFemaleProbability(face) {
+  if (!face || typeof face.genderProbability !== 'number') return null;
+  if (face.gender === 'female') return face.genderProbability;
+  if (face.gender === 'male') return 1 - face.genderProbability;
+  return null;
+}
+
+async function detectAlignedFacesFromSharp(faceapi, tf, pipeline, options) {
+  const { data, info } = await pipeline
+    .toColourspace('srgb')
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const inputTensor = tf.tensor3d(new Uint8Array(data), [info.height, info.width, 3], 'int32');
+  try {
+    return await faceapi
+      .detectAllFaces(inputTensor, options)
+      .withFaceLandmarks()
+      .withAgeAndGender();
+  } finally {
+    inputTensor.dispose();
   }
+}
 
-  const fileBuffer = await fs.readFile(filePath);
-  const blob = new Blob([fileBuffer], { type: getMimeType(filePath) });
+async function verifyWithLocalNpmModel(filePath) {
+  const faceapi = await loadLocalFaceApi();
+  const tf = faceapi.tf;
 
-  const formData = new FormData();
-  formData.append('api_key', env.faceAuth.faceppApiKey);
-  formData.append('api_secret', env.faceAuth.faceppApiSecret);
-  formData.append('image_file', blob, path.basename(filePath));
-  formData.append('return_attributes', 'gender,age,blur,headpose');
-
-  const response = await fetch(env.faceAuth.faceppApiUrl, {
-    method: 'POST',
-    body: formData,
+  const options = new faceapi.SsdMobilenetv1Options({
+    minConfidence: env.faceAuth.minDetectionScore,
   });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new AppError(
-      `Face++ verification request failed (${response.status}): ${errText}`,
-      502,
-      'FACE_PROVIDER_ERROR'
-    );
-  }
+  // Decode JPG/PNG/WEBP with sharp (auto-rotates EXIF & caps width for fast local inference)
+  const normalPipeline = sharp(filePath)
+    .rotate()
+    .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true });
 
-  const data = await response.json();
-  const faces = Array.isArray(data?.faces) ? data.faces : [];
+  const detections = await detectAlignedFacesFromSharp(faceapi, tf, normalPipeline, options);
 
-  if (faces.length === 0) {
+  if (!Array.isArray(detections) || detections.length === 0) {
     return evaluateDetection({
-      provider: 'facepp',
+      provider: 'local',
       faceDetected: false,
       multipleFaces: false,
       detectedGender: null,
       confidenceScore: null,
-      rawResponse: { faceCount: 0, requestId: data?.request_id },
+      rawResponse: { engine: '@vladmandic/face-api', faceCount: 0, landmarksAligned: true },
     });
   }
 
-  if (faces.length > 1) {
+  if (detections.length > 1) {
     return evaluateDetection({
-      provider: 'facepp',
+      provider: 'local',
       faceDetected: true,
       multipleFaces: true,
       detectedGender: null,
       confidenceScore: null,
-      rawResponse: { faceCount: faces.length, requestId: data?.request_id },
+      rawResponse: {
+        engine: '@vladmandic/face-api',
+        faceCount: detections.length,
+        landmarksAligned: true,
+      },
     });
   }
 
-  const genderAttr = faces[0]?.attributes?.gender?.value || null;
-  const confidenceRaw = faces[0]?.attributes?.gender?.confidence;
-  const confidenceScore =
-    typeof confidenceRaw === 'number' ? Number(confidenceRaw.toFixed(2)) : 80;
+  const face = detections[0];
+  const normalFemaleProb = getFemaleProbability(face);
 
-  return evaluateDetection({
-    provider: 'facepp',
-    faceDetected: true,
-    multipleFaces: false,
-    detectedGender: genderAttr,
-    confidenceScore,
-    rawResponse: {
-      faceCount: 1,
-      requestId: data?.request_id,
-      attributes: faces[0]?.attributes,
-    },
-  });
-}
-
-async function verifyWithHttpService(filePath) {
-  if (!env.faceAuth.serviceUrl) {
-    throw new AppError(
-      'HTTP face auth provider is selected but FACE_AUTH_SERVICE_URL is missing in config.env',
-      503,
-      'FACE_PROVIDER_NOT_CONFIGURED'
+  // Test-time augmentation: evaluate horizontally flipped photo to reduce lighting/pose bias
+  let flippedFace = null;
+  let flippedFemaleProb = null;
+  try {
+    const flippedPipeline = sharp(filePath)
+      .rotate()
+      .flop()
+      .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true });
+    const flippedDetections = await detectAlignedFacesFromSharp(
+      faceapi,
+      tf,
+      flippedPipeline,
+      options
     );
+    if (Array.isArray(flippedDetections) && flippedDetections.length === 1) {
+      flippedFace = flippedDetections[0];
+      flippedFemaleProb = getFemaleProbability(flippedFace);
+    }
+  } catch {
+    // Non-fatal: fall back cleanly to normal orientation result
   }
 
-  const fileBuffer = await fs.readFile(filePath);
-  const blob = new Blob([fileBuffer], { type: getMimeType(filePath) });
-
-  const formData = new FormData();
-  formData.append('image', blob, path.basename(filePath));
-
-  const response = await fetch(env.faceAuth.serviceUrl, {
-    method: 'POST',
-    body: formData,
-  });
-
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new AppError(
-      `Face auth microservice failed (${response.status}): ${errText}`,
-      502,
-      'FACE_PROVIDER_ERROR'
-    );
+  let avgFemaleProb = normalFemaleProb;
+  if (typeof normalFemaleProb === 'number' && typeof flippedFemaleProb === 'number') {
+    avgFemaleProb = (normalFemaleProb + flippedFemaleProb) / 2;
   }
 
-  const data = await response.json();
-
-  // Expected microservice JSON contract:
-  // { faceDetected: boolean, faceCount?: number, multipleFaces?: boolean,
-  //   gender: "female" | "male" | string, confidence?: number (0-100) }
-  const faceCount = typeof data.faceCount === 'number' ? data.faceCount : data.faceDetected ? 1 : 0;
-  const confidenceRaw =
-    typeof data.confidence === 'number'
-      ? data.confidence <= 1
-        ? data.confidence * 100
-        : data.confidence
+  let detectedGender = face.gender || null;
+  let confidenceScore =
+    typeof face.genderProbability === 'number'
+      ? Number((face.genderProbability * 100).toFixed(2))
       : null;
 
+  if (typeof avgFemaleProb === 'number') {
+    if (avgFemaleProb >= 0.5) {
+      detectedGender = 'female';
+      confidenceScore = Number((avgFemaleProb * 100).toFixed(2));
+    } else {
+      detectedGender = 'male';
+      confidenceScore = Number(((1 - avgFemaleProb) * 100).toFixed(2));
+    }
+  }
+
   return evaluateDetection({
-    provider: 'http',
-    faceDetected: Boolean(data.faceDetected ?? faceCount > 0),
-    multipleFaces: Boolean(data.multipleFaces ?? faceCount > 1),
-    detectedGender: data.gender ?? data.detectedGender ?? null,
-    confidenceScore: confidenceRaw !== null ? Number(confidenceRaw.toFixed(2)) : null,
-    rawResponse: data,
+    provider: 'local',
+    faceDetected: true,
+    multipleFaces: false,
+    detectedGender,
+    confidenceScore,
+    rawResponse: {
+      engine: '@vladmandic/face-api',
+      landmarksAligned: true,
+      faceCount: 1,
+      detectionScore: Number((face.detection?.score || 0).toFixed(4)),
+      estimatedAge: typeof face.age === 'number' ? Math.round(face.age) : null,
+      averagedFemaleProbability:
+        typeof avgFemaleProb === 'number' ? Number(avgFemaleProb.toFixed(4)) : null,
+      normalPrediction: {
+        gender: face.gender || null,
+        genderProbability:
+          typeof face.genderProbability === 'number'
+            ? Number(face.genderProbability.toFixed(4))
+            : null,
+      },
+      flippedPrediction: flippedFace
+        ? {
+            gender: flippedFace.gender || null,
+            genderProbability:
+              typeof flippedFace.genderProbability === 'number'
+                ? Number(flippedFace.genderProbability.toFixed(4))
+                : null,
+          }
+        : null,
+      approvalThreshold: env.faceAuth.confidenceThreshold,
+      maleRejectThreshold: env.faceAuth.maleRejectThreshold,
+    },
   });
 }
 
@@ -243,9 +334,7 @@ function verifyWithDevMock(mockHint = {}) {
   const confidenceRaw =
     mockHint.confidence !== undefined && mockHint.confidence !== ''
       ? Number(mockHint.confidence)
-      : genderHint === 'female'
-      ? 95
-      : 0;
+      : 95;
 
   if (!genderHint) {
     return {
@@ -276,27 +365,21 @@ function verifyWithDevMock(mockHint = {}) {
  * Verifies an uploaded face photo belongs to a single female user.
  *
  * Supported providers (configured in src/config/config.env via FACE_AUTH_PROVIDER):
- * - "manual"   : Stores the image locally and queues it as "pending" for admin approval.
- * - "facepp"   : Calls Face++ Detect API to verify single face + female gender.
- * - "http"     : Calls your own DeepFace/InsightFace REST endpoint.
+ * - "local"    : Runs @vladmandic/face-api + @tensorflow/tfjs + @tensorflow/tfjs-backend-wasm + sharp locally in Node.js (no API key required).
+ * - "manual"   : Stores the image locally and queues it as "pending" for admin review.
  * - "dev_mock" : Development-only testing adapter (blocked in production).
  */
 export async function verifyFemaleFace(filePath, options = {}) {
   const provider = env.faceAuth.provider;
 
-  if (provider === 'facepp') {
-    return verifyWithFacePP(filePath);
-  }
-
-  if (provider === 'http') {
-    return verifyWithHttpService(filePath);
+  if (provider === 'local') {
+    return verifyWithLocalNpmModel(filePath);
   }
 
   if (provider === 'dev_mock') {
     return verifyWithDevMock(options.mockHint);
   }
 
-  // Safe default: manual verification — never falsely marks an unverified photo as female.
   return {
     verified: false,
     status: 'pending',
@@ -307,7 +390,7 @@ export async function verifyFemaleFace(filePath, options = {}) {
     confidenceScore: null,
     rejectionReason: null,
     rawResponse: {
-      note: 'Queued for manual admin face verification. Set FACE_AUTH_PROVIDER=facepp or http for automated AI verification.',
+      note: 'Queued for manual admin face verification. Set FACE_AUTH_PROVIDER=local for local npm AI detection.',
     },
   };
 }

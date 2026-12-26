@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, MapPin, Search, X } from 'lucide-react';
-import { loadGoogleMaps } from '../lib/googleMaps.js';
+import {
+  buildStructuredAddressFromComponents,
+  loadGoogleMaps,
+  stripPlusCode,
+} from '../lib/googleMaps.js';
 import { cn } from '../lib/utils.js';
 
 /**
@@ -95,11 +99,26 @@ export function PlaceSearchInput({
 
     try {
       const place = prediction.toPlace();
-      await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
+      await place.fetchFields({
+        fields: ['displayName', 'formattedAddress', 'addressComponents', 'location'],
+      });
       const loc = place?.location;
       if (!loc) return;
 
-      const address = place.formattedAddress || place.displayName || fallbackText;
+      const structured = buildStructuredAddressFromComponents(
+        place.addressComponents,
+        place.formattedAddress || fallbackText
+      );
+      const displayName = (place.displayName || '').trim();
+      const cleanedFallback = stripPlusCode(place.formattedAddress || fallbackText);
+      let address = structured || cleanedFallback || fallbackText;
+      if (
+        displayName &&
+        !address.toLowerCase().startsWith(displayName.toLowerCase()) &&
+        !address.toLowerCase().includes(displayName.toLowerCase())
+      ) {
+        address = `${displayName}, ${address}`;
+      }
       skipNextFetchRef.current = true;
       onPlaceSelect?.({
         address,

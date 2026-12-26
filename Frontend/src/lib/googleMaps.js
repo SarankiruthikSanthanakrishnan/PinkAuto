@@ -99,17 +99,121 @@ export function loadGoogleMaps() {
   return mapsPromise;
 }
 
+const PLUS_CODE_RE = /^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,4}\s*,?\s*/i;
+
+export function stripPlusCode(address) {
+  if (!address || typeof address !== 'string') return '';
+  return address
+    .trim()
+    .replace(PLUS_CODE_RE, '')
+    .replace(/,\s*India\s*$/i, '')
+    .replace(/^,\s*/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function getComponent(components, ...types) {
+  if (!Array.isArray(components)) return '';
+  for (const type of types) {
+    const found = components.find((c) => Array.isArray(c.types) && c.types.includes(type));
+    if (found?.long_name || found?.longText) {
+      return (found.long_name || found.longText).trim();
+    }
+  }
+  return '';
+}
+
+function uniqueParts(parts) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of parts) {
+    const val = String(raw || '').trim();
+    if (!val || PLUS_CODE_RE.test(val)) continue;
+    const key = val.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(val);
+  }
+  return out;
+}
+
+/**
+ * Formats Google Geocoder or Place address_components into clean Address 1, 2, 3 lines
+ * without Plus Codes (e.g. VM3C+FW6).
+ */
+export function buildStructuredAddressFromComponents(components, fallbackFormatted = '') {
+  const premise = getComponent(components, 'premise', 'subpremise', 'point_of_interest', 'establishment');
+  const streetNumber = getComponent(components, 'street_number');
+  const route = getComponent(components, 'route');
+
+  const line1 = uniqueParts([
+    premise,
+    [streetNumber, route].filter(Boolean).join(' '),
+  ]).join(', ');
+
+  const sub3 = getComponent(components, 'sublocality_level_3');
+  const sub2 = getComponent(components, 'sublocality_level_2', 'neighborhood');
+  const sub1 = getComponent(components, 'sublocality_level_1', 'sublocality');
+  const line2 = uniqueParts([sub3, sub2, sub1]).join(', ');
+
+  const city = getComponent(components, 'locality', 'administrative_area_level_3', 'administrative_area_level_2');
+  const state = getComponent(components, 'administrative_area_level_1');
+  const pin = getComponent(components, 'postal_code');
+  const cityStatePin = [city, [state, pin].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const line3 = cityStatePin;
+
+  const combined = uniqueParts([line1, line2, line3]).join(', ');
+  if (combined) {
+    return combined;
+  }
+
+  return stripPlusCode(fallbackFormatted);
+}
+
+function pickBestGeocodeResult(results) {
+  if (!Array.isArray(results) || results.length === 0) return null;
+  const preferredTypes = [
+    'street_address',
+    'premise',
+    'establishment',
+    'point_of_interest',
+    'route',
+    'sublocality_level_2',
+    'sublocality_level_1',
+    'sublocality',
+    'neighborhood',
+    'locality',
+  ];
+
+  // Prefer results that are NOT pure plus_code entries
+  const nonPlus = results.filter((r) => !(Array.isArray(r.types) && r.types.includes('plus_code')));
+  const pool = nonPlus.length > 0 ? nonPlus : results;
+
+  for (const type of preferredTypes) {
+    const match = pool.find((r) => Array.isArray(r.types) && r.types.includes(type));
+    if (match) return match;
+  }
+  return pool[0];
+}
+
 export async function reverseGeocode(lat, lng) {
   const maps = await loadGoogleMaps();
   const { Geocoder } = await maps.importLibrary('geocoding');
   const geocoder = new Geocoder();
   return new Promise((resolve) => {
     geocoder.geocode({ location: { lat: Number(lat), lng: Number(lng) } }, (results, status) => {
-      if (status === 'OK' && Array.isArray(results) && results[0]?.formatted_address) {
-        resolve(results[0].formatted_address);
-      } else {
-        resolve(`${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`);
+      if (status === 'OK' && Array.isArray(results) && results.length > 0) {
+        const best = pickBestGeocodeResult(results);
+        const clean = buildStructuredAddressFromComponents(
+          best?.address_components,
+          best?.formatted_address || results[0]?.formatted_address || ''
+        );
+        if (clean) {
+          resolve(clean);
+          return;
+        }
       }
+      resolve(`${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`);
     });
   });
 }

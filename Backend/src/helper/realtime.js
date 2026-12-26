@@ -39,8 +39,14 @@ export function subscribeRealtime(subscriber, res) {
   const listener = (event) => {
     if (!canReceiveEvent(subscriber, event)) return;
     try {
-      res.write(`event: ${event.type}\n`);
-      res.write(`data: ${JSON.stringify({ type: event.type, payload: event.payload, timestamp: event.timestamp })}\n\n`);
+      // Emit default SSE message frame so EventSource.onmessage receives every event type automatically.
+      res.write(
+        `data: ${JSON.stringify({
+          type: event.type,
+          payload: event.payload,
+          timestamp: event.timestamp,
+        })}\n\n`
+      );
     } catch {
       // client likely disconnected
     }

@@ -16,7 +16,11 @@ export const getUploadedFile = asyncHandler(async (req, res) => {
   }
 
   if (!fs.existsSync(fullPath)) {
-    throw new AppError('File not found.', 404, 'FILE_NOT_FOUND');
+    throw new AppError(
+      `File not found at ${env.upload.dir}/${folder}/${filename}.`,
+      404,
+      'FILE_NOT_FOUND'
+    );
   }
 
   // Admins can view all verification documents; others can only view their own files.

@@ -4,11 +4,13 @@ const STYLES = {
   verified: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  settled: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   paid: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   online: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 
   pending: 'bg-amber-50 text-amber-700 border-amber-200',
+  unsettled: 'bg-amber-50 text-amber-700 border-amber-200',
   requested: 'bg-amber-50 text-amber-700 border-amber-200',
   arrived: 'bg-amber-50 text-amber-700 border-amber-200',
 
@@ -20,6 +22,7 @@ const STYLES = {
   cancelled: 'bg-rose-50 text-rose-700 border-rose-200',
   inactive: 'bg-slate-100 text-slate-600 border-slate-200',
   offline: 'bg-slate-100 text-slate-600 border-slate-200',
+  no_revenue: 'bg-slate-100 text-slate-500 border-slate-200',
 };
 
 export function StatusBadge({ status, label, className }) {

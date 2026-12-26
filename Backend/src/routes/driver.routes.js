@@ -32,6 +32,14 @@ import {
   onlineDriversQuerySchema,
 } from '../validators/driver.validator.js';
 import { listRidesQuerySchema } from '../validators/ride.validator.js';
+import {
+  updateMyFinancialDetails,
+  getMySettlements,
+} from '../controller/settlement.controller.js';
+import {
+  updateFinancialDetailsSchema,
+  settlementDateQuerySchema,
+} from '../validators/settlement.validator.js';
 
 const router = Router();
 
@@ -96,6 +104,18 @@ router.get(
   '/me/rides',
   validate({ query: listRidesQuerySchema }),
   getDriverRides
+);
+
+// Driver financial / payout details & daily settlements
+router.patch(
+  '/me/financial-details',
+  validate({ body: updateFinancialDetailsSchema }),
+  updateMyFinancialDetails
+);
+router.get(
+  '/me/settlements',
+  validate({ query: settlementDateQuerySchema }),
+  getMySettlements
 );
 
 export default router;

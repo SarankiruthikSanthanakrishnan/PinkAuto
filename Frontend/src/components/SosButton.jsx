@@ -68,7 +68,7 @@ export function SosButton({ rideId = null, floating = false, label = 'SOS' }) {
         },
       });
       setResult(res);
-      toast.success(`SOS Alert #${res.alert?.id} dispatched to PinkPath Safety Team!`);
+      toast.success('SOS alert dispatched to PinkPath Safety Team.');
     } catch (err) {
       toast.error(formatApiError(err));
     } finally {
@@ -112,7 +112,7 @@ export function SosButton({ rideId = null, floating = false, label = 'SOS' }) {
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                 <div>
-                  <p className="text-sm font-semibold">Alert #{result.alert?.id} dispatched</p>
+                  <p className="text-sm font-semibold">SOS alert dispatched</p>
                   <p className="mt-0.5 text-xs text-emerald-800">{result.message}</p>
                 </div>
               </div>

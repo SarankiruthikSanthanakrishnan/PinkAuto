@@ -30,15 +30,10 @@ const envSchema = z.object({
   UPLOAD_DIR: z.string().trim().min(1).default('uploads'),
   MAX_FILE_SIZE_MB: z.coerce.number().positive().max(25).default(5),
 
-  FACE_AUTH_PROVIDER: z.enum(['manual', 'facepp', 'http', 'dev_mock']).default('manual'),
-  FACE_CONFIDENCE_THRESHOLD: z.coerce.number().min(0).max(100).default(75),
-  FACEPP_API_KEY: z.string().trim().optional().default(''),
-  FACEPP_API_SECRET: z.string().trim().optional().default(''),
-  FACEPP_API_URL: z
-    .string()
-    .trim()
-    .default('https://api-us.faceplusplus.com/facepp/v3/detect'),
-  FACE_AUTH_SERVICE_URL: z.string().trim().optional().default(''),
+  FACE_AUTH_PROVIDER: z.enum(['local', 'manual', 'dev_mock']).default('local'),
+  FACE_CONFIDENCE_THRESHOLD: z.coerce.number().min(0).max(100).default(65),
+  FACE_MALE_REJECT_THRESHOLD: z.coerce.number().min(50).max(100).default(85),
+  FACE_MIN_DETECTION_SCORE: z.coerce.number().min(0.1).max(0.99).default(0.5),
 
   BASE_FARE_AUTO: z.coerce.number().nonnegative().default(30),
   PER_KM_FARE_AUTO: z.coerce.number().nonnegative().default(15),
@@ -105,10 +100,8 @@ export const env = Object.freeze({
   faceAuth: Object.freeze({
     provider: raw.FACE_AUTH_PROVIDER,
     confidenceThreshold: raw.FACE_CONFIDENCE_THRESHOLD,
-    faceppApiKey: raw.FACEPP_API_KEY,
-    faceppApiSecret: raw.FACEPP_API_SECRET,
-    faceppApiUrl: raw.FACEPP_API_URL,
-    serviceUrl: raw.FACE_AUTH_SERVICE_URL,
+    maleRejectThreshold: raw.FACE_MALE_REJECT_THRESHOLD,
+    minDetectionScore: raw.FACE_MIN_DETECTION_SCORE,
   }),
 
   fares: Object.freeze({

@@ -93,6 +93,33 @@ export const QUICK_LOCATIONS = [
   { label: 'Trichy Junction', lat: 10.7936, lng: 78.6841 },
 ];
 
+const PLUS_CODE_PREFIX_RE = /^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,4}\s*,?\s*/i;
+
+export function formatCleanAddress(address) {
+  if (!address || typeof address !== 'string') return '—';
+  const cleaned = address
+    .trim()
+    .replace(PLUS_CODE_PREFIX_RE, '')
+    .replace(/,\s*India\s*$/i, '')
+    .replace(/^,\s*/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cleaned || address.trim();
+}
+
+export function splitAddressLines(address) {
+  const clean = formatCleanAddress(address);
+  if (clean === '—') return ['—'];
+  const parts = clean
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length <= 2) return [parts.join(', ')];
+  if (parts.length === 3) return [parts[0], parts[1], parts[2]];
+  // Group cleanly into Address 1, Address 2, Address 3
+  return [parts[0], parts[1], parts.slice(2).join(', ')];
+}
+
 export function cn(...classes) {
   return classes.filter(Boolean).join(' ');
 }

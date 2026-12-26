@@ -99,10 +99,10 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
 
   return (
     <div className="space-y-3">
-      <div className="relative overflow-hidden rounded-2xl border-2 border-dashed border-rose-200 bg-rose-50/40 p-4">
+      <div className="relative overflow-hidden rounded-sm border-2 border-dashed border-rose-200 bg-rose-50/40 p-4">
         {cameraActive ? (
           <div className="space-y-3">
-            <div className="relative mx-auto aspect-4/3 max-w-sm overflow-hidden rounded-xl bg-slate-900">
+            <div className="relative mx-auto aspect-4/3 max-w-sm overflow-hidden rounded-sm bg-slate-900">
               <video
                 ref={videoRef}
                 autoPlay
@@ -117,7 +117,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
                 type="button"
                 onClick={capturePhoto}
                 disabled={disabled}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#ffb7c5] px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-[#ffa0b3]"
+                className="inline-flex items-center gap-2 rounded-sm bg-[#ffb7c5] px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-[#ffa0b3]"
               >
                 <Camera className="h-4 w-4" />
                 Capture Selfie
@@ -125,7 +125,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
               <button
                 type="button"
                 onClick={stopCamera}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
+                className="inline-flex items-center gap-2 rounded-sm bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -136,7 +136,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
             <img
               src={previewUrl}
               alt="Face verification preview"
-              className="h-28 w-28 rounded-2xl object-cover shadow-sm ring-2 ring-rose-200"
+              className="h-28 w-28 rounded-sm object-cover shadow-sm ring-2 ring-rose-200"
             />
             <div className="flex-1 space-y-2 text-center sm:text-left">
               <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700">
@@ -151,7 +151,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
                   type="button"
                   onClick={startCamera}
                   disabled={disabled}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-sm bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Retake
@@ -160,7 +160,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={disabled}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-sm bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Choose Another
@@ -169,7 +169,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
                   type="button"
                   onClick={() => applyFile(null)}
                   disabled={disabled}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100"
+                  className="inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100"
                 >
                   <XCircle className="h-3.5 w-3.5" />
                   Remove
@@ -179,7 +179,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3 py-4 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+            <div className="flex h-12 w-12 items-center justify-center rounded-sm bg-rose-100 text-rose-600">
               <Camera className="h-6 w-6" />
             </div>
             <div>
@@ -193,7 +193,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
                 type="button"
                 onClick={startCamera}
                 disabled={disabled}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#ffb7c5] px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-[#ffa0b3] disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-sm bg-[#ffb7c5] px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-[#ffa0b3] disabled:opacity-60"
               >
                 <Camera className="h-4 w-4" />
                 Open Camera
@@ -202,7 +202,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={disabled}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-sm bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50 disabled:opacity-60"
               >
                 <Upload className="h-4 w-4" />
                 Upload Photo
@@ -213,7 +213,7 @@ export function FaceCapture({ file, onFileChange, disabled = false }) {
       </div>
 
       {cameraError && (
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+        <p className="rounded-sm bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
           {cameraError}
         </p>
       )}

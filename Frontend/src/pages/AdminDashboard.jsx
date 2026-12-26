@@ -5,7 +5,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Loader2,
-  RefreshCw,
   Search,
   ShieldAlert,
   Tag,
@@ -20,6 +19,7 @@ import { Modal } from '../components/Modal.jsx';
 import { RideMap } from '../components/RideMap.jsx';
 import { PinkInput } from '../components/PinkInput.jsx';
 import { PinkDatePicker } from '../components/PinkDatePicker.jsx';
+import { AdminSettlementsPanel } from '../components/AdminSettlementsPanel.jsx';
 import {
   parseDecimal,
   parseOptionalDecimal,
@@ -55,6 +55,7 @@ const VALID_TABS = new Set([
   'drivers',
   'users',
   'rides',
+  'settlements',
   'logs',
   'create-admin',
 ]);
@@ -209,6 +210,7 @@ export function AdminDashboard() {
       'vehicle:updated',
       'face:updated',
       'pricing:updated',
+      'settlement:updated',
       'user:updated',
     ],
     () => {
@@ -383,7 +385,7 @@ export function AdminDashboard() {
         method: 'PATCH',
         body: { status },
       });
-      toast.success(`SOS alert #${id} marked as ${status}.`, { id: `sos-${id}-${status}` });
+      toast.success(`SOS alert marked as ${status}.`, { id: `sos-${id}-${status}` });
       await loadData({ silent: true });
     } catch (err) {
       toast.error(formatApiError(err));
@@ -462,24 +464,14 @@ export function AdminDashboard() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-16 pt-5 sm:px-6">
+    <div className="w-full px-4 pb-16 pt-5 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold text-slate-900 sm:text-xl">Admin Panel</h1>
           <p className="text-xs text-slate-500">
-            Verify face photos, driver licenses, vehicle RCs, rides, and SOS alerts.
+            Verify face photos, driver licenses, vehicle RCs, rides, settlements, and SOS alerts.
           </p>
         </div>
-        {activeTab !== 'create-admin' && (
-          <button
-            type="button"
-            onClick={() => loadData()}
-            className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </button>
-        )}
       </div>
 
       {loading && (
@@ -493,7 +485,7 @@ export function AdminDashboard() {
       {!loading && activeTab === 'overview' && stats && (
         <div className="mt-4 space-y-4">
           {/* 6-Card Compact KPI Strip */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
             <div className="rounded-sm border border-slate-200 bg-white p-3.5">
               <p className="text-[11px] font-medium text-slate-500">Total Revenue</p>
               <p className="mt-1 text-xl font-semibold text-slate-900">
@@ -577,8 +569,8 @@ export function AdminDashboard() {
           </div>
 
           {/* Live Fleet Map + Action Queue */}
-          <div className="grid gap-4 lg:grid-cols-12">
-            <div className="rounded-sm border border-slate-200 bg-white lg:col-span-8">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="min-w-0 rounded-sm border border-slate-200 bg-white lg:col-span-8">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">Live Online Fleet Map</h3>
@@ -595,26 +587,40 @@ export function AdminDashboard() {
                 <RideMap drivers={liveDrivers} heightClass="h-64 sm:h-72" />
                 {liveDrivers.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap gap-2">
-                    {liveDrivers.map((d) => (
-                      <div
-                        key={d.driverId}
-                        className="rounded-sm border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700"
-                      >
-                        <span className="font-semibold text-slate-900">{d.fullName}</span>
-                        {d.vehicle?.registrationNumber && (
-                          <span className="ml-1.5 font-mono text-slate-500">
-                            {d.vehicle.registrationNumber}
-                          </span>
-                        )}
-                      </div>
-                    ))}
+                    {liveDrivers.map((d) => {
+                      const hasGps = d.lat !== null && d.lng !== null && d.hasLocation !== false;
+                      return (
+                        <div
+                          key={d.driverId}
+                          className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700"
+                        >
+                          <span
+                            className={cn(
+                              'h-1.5 w-1.5 rounded-full',
+                              hasGps ? 'bg-emerald-500' : 'bg-amber-500'
+                            )}
+                          />
+                          <span className="font-semibold text-slate-900">{d.fullName}</span>
+                          {d.vehicle?.registrationNumber && (
+                            <span className="font-mono text-slate-500">
+                              {d.vehicle.registrationNumber}
+                            </span>
+                          )}
+                          {!hasGps && (
+                            <span className="text-[10px] font-medium text-amber-700">
+                              · Awaiting GPS
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
             </div>
 
             {/* Needs Attention Action Queue */}
-            <div className="rounded-sm border border-slate-200 bg-white lg:col-span-4">
+            <div className="min-w-0 rounded-sm border border-slate-200 bg-white lg:col-span-4">
               <div className="border-b border-slate-200 px-4 py-2.5">
                 <h3 className="text-sm font-semibold text-slate-900">Action Queue</h3>
                 <p className="text-[11px] text-slate-500">Jump straight to items needing review.</p>
@@ -686,9 +692,9 @@ export function AdminDashboard() {
           </div>
 
           {/* Ride Breakdown + Recent Rides */}
-          <div className="grid gap-4 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Ride Status Distribution */}
-            <div className="rounded-sm border border-slate-200 bg-white p-4 lg:col-span-4">
+            <div className="min-w-0 rounded-sm border border-slate-200 bg-white p-4 lg:col-span-4">
               <h3 className="text-sm font-semibold text-slate-900">Ride Status Breakdown</h3>
               <div className="mt-3 space-y-2.5">
                 {[
@@ -717,20 +723,20 @@ export function AdminDashboard() {
                 })}
               </div>
 
-              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center">
+              <div className="mt-4 grid grid-cols-3 gap-1.5 border-t border-slate-100 pt-3 text-center sm:gap-2">
                 {['pending', 'approved', 'rejected'].map((st) => (
-                  <div key={st} className="rounded-sm border border-slate-200 bg-slate-50 py-2">
+                  <div key={st} className="min-w-0 rounded-sm border border-slate-200 bg-slate-50 px-1 py-2">
                     <p className="text-sm font-semibold text-slate-900">
                       {stats.driversByVerificationStatus?.[st] || 0}
                     </p>
-                    <p className="text-[10px] capitalize text-slate-500">Drivers {st}</p>
+                    <p className="truncate text-[10px] capitalize text-slate-500">Drivers {st}</p>
                   </div>
                 ))}
               </div>
             </div>
 
             {/* Recent Rides Table */}
-            <div className="rounded-sm border border-slate-200 bg-white lg:col-span-8">
+            <div className="min-w-0 rounded-sm border border-slate-200 bg-white lg:col-span-8">
               <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
                 <h3 className="text-sm font-semibold text-slate-900">Recent Rides</h3>
                 <button
@@ -824,7 +830,7 @@ export function AdminDashboard() {
                     )}
                   >
                     <div>
-                      <span className="font-mono font-semibold text-slate-800">SOS #{a.id}</span>
+                      <span className="font-semibold text-slate-800">SOS Alert</span>
                       <span className="mx-2 text-slate-300">|</span>
                       <span className="font-medium text-slate-900">
                         {a.userName} ({a.userPhone})
@@ -856,9 +862,9 @@ export function AdminDashboard() {
 
       {/* Fare & Festival Offers Tab */}
       {!loading && activeTab === 'fare-offers' && (
-        <div className="mt-5 grid gap-5 lg:grid-cols-12">
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Fare Configuration */}
-          <div className="lg:col-span-4">
+          <div className="min-w-0 lg:col-span-4">
             <form
               onSubmit={handleSaveFare}
               className="rounded-sm border border-slate-200 bg-white p-5"
@@ -915,7 +921,7 @@ export function AdminDashboard() {
           </div>
 
           {/* Festival Offers Creation & List */}
-          <div className="space-y-4 lg:col-span-8">
+          <div className="min-w-0 space-y-4 lg:col-span-8">
             <form
               onSubmit={handleCreateOffer}
               className="rounded-sm border border-slate-200 bg-white p-5"
@@ -1115,7 +1121,7 @@ export function AdminDashboard() {
 
       {/* SOS Alerts Tab */}
       {!loading && activeTab === 'sos' && (
-        <div className="mt-6 rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+        <div className="mt-6 rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
               <ShieldAlert className="h-5 w-5 text-red-600" />
@@ -1124,7 +1130,7 @@ export function AdminDashboard() {
             <select
               value={sosStatusFilter}
               onChange={(e) => setSosStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold outline-none"
+              className="rounded-sm border border-slate-200 px-3 py-1.5 text-xs font-semibold outline-none"
             >
               <option value="">All Statuses</option>
               <option value="active">Active</option>
@@ -1141,7 +1147,7 @@ export function AdminDashboard() {
                 <div
                   key={item.id}
                   className={cn(
-                    'rounded-2xl border p-4',
+                    'rounded-sm border p-4',
                     item.status === 'active'
                       ? 'border-red-300 bg-red-50/60'
                       : 'border-slate-200 bg-slate-50/60'
@@ -1150,15 +1156,15 @@ export function AdminDashboard() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-slate-800">
-                          SOS #{item.id}
+                        <span className="text-xs font-semibold text-slate-800">
+                          SOS Alert
                         </span>
                         <StatusBadge
                           status={item.status === 'active' ? 'cancelled' : item.status === 'acknowledged' ? 'pending' : 'completed'}
                           label={item.status}
                         />
                         {item.ride && (
-                          <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700 ring-1 ring-slate-200">
+                          <span className="rounded-sm bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700 ring-1 ring-slate-200">
                             {item.ride.rideCode}
                           </span>
                         )}
@@ -1182,7 +1188,7 @@ export function AdminDashboard() {
                           href={`https://maps.google.com/?q=${item.lat},${item.lng}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
+                          className="rounded-sm bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
                         >
                           Open Map
                         </a>
@@ -1192,7 +1198,7 @@ export function AdminDashboard() {
                           type="button"
                           disabled={acting}
                           onClick={() => handleSosAction(item.id, 'acknowledged')}
-                          className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                          className="rounded-sm bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
                         >
                           Acknowledge
                         </button>
@@ -1202,7 +1208,7 @@ export function AdminDashboard() {
                           type="button"
                           disabled={acting}
                           onClick={() => handleSosAction(item.id, 'resolved')}
-                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          className="rounded-sm bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                         >
                           Resolve
                         </button>
@@ -1218,13 +1224,13 @@ export function AdminDashboard() {
 
       {/* Face Verifications Tab */}
       {!loading && activeTab === 'face' && (
-        <div className="mt-6 rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+        <div className="mt-6 rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900">Face Authentication Queue</h2>
             <select
               value={faceStatusFilter}
               onChange={(e) => setFaceStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold outline-none"
+              className="rounded-sm border border-slate-200 px-3 py-1.5 text-xs font-semibold outline-none"
             >
               <option value="">All Statuses</option>
               <option value="pending">Pending</option>
@@ -1507,7 +1513,7 @@ export function AdminDashboard() {
 
       {/* Users Tab */}
       {!loading && activeTab === 'users' && (
-        <div className="mt-6 rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+        <div className="mt-6 rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900">All Users</h2>
             <div className="flex flex-wrap gap-2">
@@ -1518,13 +1524,13 @@ export function AdminDashboard() {
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder="Search name, email, phone..."
-                  className="rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-rose-400"
+                  className="rounded-sm border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-rose-400"
                 />
               </div>
               <select
                 value={userTypeFilter}
                 onChange={(e) => setUserTypeFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold outline-none"
+                className="rounded-sm border border-slate-200 px-3 py-1.5 text-xs font-semibold outline-none"
               >
                 <option value="">All Roles</option>
                 <option value="passenger">Passenger</option>
@@ -1567,7 +1573,7 @@ export function AdminDashboard() {
                         disabled={acting}
                         onClick={() => handleToggleUserActive(u)}
                         className={cn(
-                          'rounded-lg px-2.5 py-1.5 font-semibold transition disabled:opacity-50',
+                          'rounded-sm px-2.5 py-1.5 font-semibold transition disabled:opacity-50',
                           u.isActive
                             ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
                             : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
@@ -1586,13 +1592,13 @@ export function AdminDashboard() {
 
       {/* Rides Tab */}
       {!loading && activeTab === 'rides' && (
-        <div className="mt-6 rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+        <div className="mt-6 rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900">All Rides</h2>
             <select
               value={rideStatusFilter}
               onChange={(e) => setRideStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold outline-none"
+              className="rounded-sm border border-slate-200 px-3 py-1.5 text-xs font-semibold outline-none"
             >
               <option value="">All Statuses</option>
               <option value="requested">Requested</option>
@@ -1651,7 +1657,7 @@ export function AdminDashboard() {
                             reason: '',
                           });
                         }}
-                        className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-700"
+                        className="rounded-sm bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-700"
                       >
                         Override
                       </button>
@@ -1664,15 +1670,18 @@ export function AdminDashboard() {
         </div>
       )}
 
+      {/* Settlements Tab */}
+      {!loading && activeTab === 'settlements' && <AdminSettlementsPanel />}
+
       {/* Audit Logs Tab */}
       {!loading && activeTab === 'logs' && (
-        <div className="mt-6 rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+        <div className="mt-6 rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
           <h2 className="mb-4 text-lg font-bold text-slate-900">Admin Audit Logs</h2>
           <div className="space-y-2">
             {auditLogs.map((log) => (
               <div
                 key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-2.5 text-xs ring-1 ring-slate-100"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-slate-50 px-4 py-2.5 text-xs ring-1 ring-slate-100"
               >
                 <div>
                   <span className="font-mono font-bold text-rose-700">{log.action}</span>
@@ -1693,7 +1702,7 @@ export function AdminDashboard() {
 
       {/* Create Admin Tab */}
       {activeTab === 'create-admin' && isSuperAdmin && (
-        <div className="mt-6 max-w-lg rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200">
+        <div className="mt-6 max-w-lg rounded-sm bg-white p-6 shadow-xs ring-1 ring-slate-200">
           <h2 className="text-lg font-bold text-slate-900">Create New Admin</h2>
           <form onSubmit={handleCreateAdmin} className="mt-4 space-y-3">
             <input
@@ -1702,7 +1711,7 @@ export function AdminDashboard() {
               placeholder="Full name"
               value={adminForm.fullName}
               onChange={(e) => setAdminForm({ ...adminForm, fullName: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400"
+              className="w-full rounded-sm border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400"
             />
             <input
               type="email"
@@ -1710,7 +1719,7 @@ export function AdminDashboard() {
               placeholder="Email"
               value={adminForm.email}
               onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400"
+              className="w-full rounded-sm border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400"
             />
             <input
               type="tel"
@@ -1718,7 +1727,7 @@ export function AdminDashboard() {
               placeholder="Phone"
               value={adminForm.phone}
               onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400"
+              className="w-full rounded-sm border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400"
             />
             <input
               type="password"
@@ -1727,7 +1736,7 @@ export function AdminDashboard() {
               placeholder="Password (min 8 chars)"
               value={adminForm.password}
               onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400"
+              className="w-full rounded-sm border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-400"
             />
             <div className="grid grid-cols-2 gap-3">
               <input
@@ -1735,14 +1744,14 @@ export function AdminDashboard() {
                 placeholder="Department"
                 value={adminForm.department}
                 onChange={(e) => setAdminForm({ ...adminForm, department: e.target.value })}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
+                className="rounded-sm border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
               />
               <input
                 type="text"
                 placeholder="Designation"
                 value={adminForm.designation}
                 onChange={(e) => setAdminForm({ ...adminForm, designation: e.target.value })}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
+                className="rounded-sm border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
               />
             </div>
             <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
@@ -1757,7 +1766,7 @@ export function AdminDashboard() {
             <button
               type="submit"
               disabled={acting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#ffb7c5] py-2.5 text-sm font-semibold text-slate-900 hover:bg-[#ffa0b3] disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-sm bg-[#ffb7c5] py-2.5 text-sm font-semibold text-slate-900 hover:bg-[#ffa0b3] disabled:opacity-60"
             >
               {acting && <Loader2 className="h-4 w-4 animate-spin" />}
               Create Admin Account
@@ -1781,20 +1790,20 @@ export function AdminDashboard() {
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
             placeholder="e.g. Blurry RC document / face not clearly visible"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
+            className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-400"
           />
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setRejectModal(null)}
-              className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700"
+              className="rounded-sm bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={acting}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#ffb7c5] px-4 py-2 text-xs font-bold text-slate-900 hover:bg-[#ffa0b3]"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[#ffb7c5] px-4 py-2 text-xs font-bold text-slate-900 hover:bg-[#ffa0b3]"
             >
               {acting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Confirm Reject
@@ -1814,7 +1823,7 @@ export function AdminDashboard() {
           <select
             value={rideOverride.status}
             onChange={(e) => setRideOverride({ ...rideOverride, status: e.target.value })}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm"
           >
             <option value="requested">Requested</option>
             <option value="accepted">Accepted</option>
@@ -1834,7 +1843,7 @@ export function AdminDashboard() {
           <select
             value={rideOverride.paymentStatus}
             onChange={(e) => setRideOverride({ ...rideOverride, paymentStatus: e.target.value })}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm"
           >
             <option value="pending">Pending</option>
             <option value="paid">Paid</option>
@@ -1845,20 +1854,20 @@ export function AdminDashboard() {
             placeholder="Reason / note"
             value={rideOverride.reason}
             onChange={(e) => setRideOverride({ ...rideOverride, reason: e.target.value })}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="w-full rounded-sm border border-slate-200 px-3 py-2 text-sm"
           />
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setRideModal(null)}
-              className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700"
+              className="rounded-sm bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={acting}
-              className="rounded-xl bg-[#ffb7c5] px-4 py-2 text-xs font-bold text-slate-900 hover:bg-[#ffa0b3]"
+              className="rounded-sm bg-[#ffb7c5] px-4 py-2 text-xs font-bold text-slate-900 hover:bg-[#ffa0b3]"
             >
               Save Override
             </button>

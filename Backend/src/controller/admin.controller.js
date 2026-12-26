@@ -18,6 +18,7 @@ import { AppError } from '../helper/appError.js';
 import { asyncHandler } from '../helper/asyncHandler.js';
 import { sanitizeUser } from '../helper/jwt.js';
 import { emitRealtimeEvent } from '../helper/realtime.js';
+import { generateOrSyncRideInvoice } from '../helper/invoice.js';
 
 async function logAdminAction(tx, adminUserId, action, targetType, targetId, details = null) {
   await tx.insert(adminAuditLogs).values({
@@ -663,8 +664,17 @@ export const adminUpdateRideStatus = asyncHandler(async (req, res) => {
     updates.cancellationReason = reason || 'Cancelled by admin';
   }
 
+  let generatedInvoice = null;
+
   await db.transaction(async (tx) => {
     await tx.update(rides).set(updates).where(eq(rides.id, rideId));
+
+    if (status === 'completed') {
+      const [justCompleted] = await tx.select().from(rides).where(eq(rides.id, rideId)).limit(1);
+      generatedInvoice = await generateOrSyncRideInvoice(tx, justCompleted, {
+        overrideTotal: finalFare !== undefined ? finalFare : undefined,
+      });
+    }
 
     await tx.insert(rideStatusHistory).values({
       rideId,
@@ -705,10 +715,24 @@ export const adminUpdateRideStatus = asyncHandler(async (req, res) => {
     { roles: ['driver'], userIds: [rPassenger?.userId, rDriverUserId].filter(Boolean) }
   );
 
+  if (generatedInvoice) {
+    emitRealtimeEvent(
+      'invoice:generated',
+      {
+        rideId: updated.id,
+        invoiceId: generatedInvoice.id,
+        invoiceNumber: generatedInvoice.invoiceNumber,
+        totalAmount: generatedInvoice.totalAmount,
+      },
+      { roles: ['admin'], userIds: [rPassenger?.userId, rDriverUserId].filter(Boolean) }
+    );
+  }
+
   res.status(200).json({
     success: true,
     message: 'Ride updated by admin.',
     ride: updated,
+    invoice: generatedInvoice,
   });
 });
 

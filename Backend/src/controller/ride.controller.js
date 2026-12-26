@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '../config/db.js';
 import {
   rides,
@@ -25,6 +25,21 @@ import {
   getActiveFareConfig,
 } from '../helper/pricing.js';
 import { emitRealtimeEvent } from '../helper/realtime.js';
+import { generateOrSyncRideInvoice } from '../helper/invoice.js';
+
+const OTP_VISIBLE_STATUSES = new Set(['requested', 'accepted', 'arrived']);
+
+function shouldExposeOtp(status) {
+  return OTP_VISIBLE_STATUSES.has(status);
+}
+
+function sanitizeRideOtp(ride, { hideForDriver = false } = {}) {
+  const copy = { ...ride };
+  if (hideForDriver || !shouldExposeOtp(ride.status)) {
+    delete copy.otp;
+  }
+  return copy;
+}
 
 export const bookRide = asyncHandler(async (req, res) => {
   if (!req.passenger) {
@@ -50,7 +65,25 @@ export const bookRide = asyncHandler(async (req, res) => {
   const fareConfig = await getActiveFareConfig();
   const baseFareAmount = computeAutoFare(distanceKm, coPassengerCount ?? 0, fareConfig);
   const rideCode = generateRideCode();
-  const otp = generateStartOtp();
+
+  // Generate a fresh random 4-digit OTP that doesn't repeat the passenger's recent or active OTPs
+  const recentRows = await db
+    .select({ otp: rides.otp })
+    .from(rides)
+    .where(
+      or(
+        eq(rides.passengerId, req.passenger.id),
+        inArray(rides.status, ['requested', 'accepted', 'arrived'])
+      )
+    )
+    .orderBy(desc(rides.createdAt))
+    .limit(20);
+  const usedOtps = new Set(recentRows.map((r) => r.otp).filter(Boolean));
+
+  let otp = generateStartOtp();
+  for (let i = 0; i < 20 && usedOtps.has(otp); i += 1) {
+    otp = generateStartOtp();
+  }
 
   const ride = await db.transaction(async (tx) => {
     let appliedOfferId = null;
@@ -193,7 +226,7 @@ export const getMyRides = asyncHandler(async (req, res) => {
       totalPages: Math.ceil(Number(total) / limit),
     },
     rides: rows.map((row) => ({
-      ...row.ride,
+      ...sanitizeRideOtp(row.ride),
       driver: row.ride.driverId
         ? {
             id: row.ride.driverId,
@@ -289,10 +322,7 @@ export const getRideById = asyncHandler(async (req, res) => {
     if (vRow) vehicleInfo = vRow;
   }
 
-  const responseRide = { ...ride };
-  if (isAssignedDriver && !isAdmin) {
-    delete responseRide.otp;
-  }
+  const responseRide = sanitizeRideOtp(ride, { hideForDriver: isAssignedDriver && !isAdmin });
 
   res.status(200).json({
     success: true,
@@ -539,6 +569,8 @@ export const updateRideStatus = asyncHandler(async (req, res) => {
     updates.cancellationReason = reason;
   }
 
+  let generatedInvoice = null;
+
   const updatedRide = await db.transaction(async (tx) => {
     const [result] = await tx
       .update(rides)
@@ -547,7 +579,7 @@ export const updateRideStatus = asyncHandler(async (req, res) => {
 
     if (result.affectedRows === 0) {
       throw new AppError(
-        'Ride status was modified concurrently. Please refresh and retry.',
+        'Ride status was modified concurrently. Please retry.',
         409,
         'CONCURRENT_UPDATE'
       );
@@ -565,6 +597,11 @@ export const updateRideStatus = asyncHandler(async (req, res) => {
           .set({ totalRides: sql`${drivers.totalRides} + 1` })
           .where(eq(drivers.id, ride.driverId));
       }
+
+      const [justCompleted] = await tx.select().from(rides).where(eq(rides.id, rideId)).limit(1);
+      generatedInvoice = await generateOrSyncRideInvoice(tx, justCompleted, {
+        overrideTotal: isAdmin && finalFare !== undefined ? finalFare : undefined,
+      });
     }
 
     await tx.insert(rideStatusHistory).values({
@@ -579,10 +616,9 @@ export const updateRideStatus = asyncHandler(async (req, res) => {
     return fresh;
   });
 
-  const safeRide = { ...updatedRide };
-  if (isAssignedDriver && !isAdmin) {
-    delete safeRide.otp;
-  }
+  const safeRide = sanitizeRideOtp(updatedRide, {
+    hideForDriver: isAssignedDriver && !isAdmin,
+  });
 
   const [pOwner] = await db
     .select({ userId: passengers.userId })
@@ -609,9 +645,26 @@ export const updateRideStatus = asyncHandler(async (req, res) => {
     }
   );
 
+  if (generatedInvoice) {
+    emitRealtimeEvent(
+      'invoice:generated',
+      {
+        rideId: updatedRide.id,
+        invoiceId: generatedInvoice.id,
+        invoiceNumber: generatedInvoice.invoiceNumber,
+        totalAmount: generatedInvoice.totalAmount,
+      },
+      {
+        roles: ['admin'],
+        userIds: [pOwner?.userId, dOwnerId].filter(Boolean),
+      }
+    );
+  }
+
   res.status(200).json({
     success: true,
     message: `Ride status updated from "${ride.status}" to "${nextStatus}".`,
     ride: safeRide,
+    invoice: generatedInvoice,
   });
 });
